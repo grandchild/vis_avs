@@ -461,12 +461,13 @@ static BOOL CALLBACK DlgProc_Disp(HWND hwndDlg,
                     cfg_bkgnd_render =
                         (IsDlgButtonChecked(hwndDlg, IDC_BKGND_RENDER) ? 1 : 0)
                         | (IsDlgButtonChecked(hwndDlg, IDC_SETDESKTOPCOLOR) ? 2 : 0);
-                update_overlayshit: {
-                    RECT r;
-                    GetClientRect_adj(g_hwnd, &r);
-                    DDraw_Resize(r.right, r.bottom, cfg_fs_d & 2);
-                    return 0;
-                }
+                update_overlayshit:
+                    {
+                        RECT r;
+                        GetClientRect_adj(g_hwnd, &r);
+                        DDraw_Resize(r.right, r.bottom, cfg_fs_d & 2);
+                        return 0;
+                    }
                 case IDC_THREAD_PRIORITY:
                     cfg_render_prio = SendDlgItemMessage(
                         hwndDlg, IDC_THREAD_PRIORITY, CB_GETCURSEL, 0, 0);
