@@ -151,7 +151,19 @@ function run_rust_cli() { _run_rust cli "$@"; }
 function run_rust_ui() { _run_rust ui "$@"; }
 
 function install_deps() {
-    distro=${1:-}
+    local distro=${1:-}
+    if [[ -z $distro ]]; then
+        local ID='' ID_LIKE=''
+        # shellcheck source=/dev/null
+        source "/etc/os-release" || return 1
+        local -a candidates
+        read -r -a candidates <<< "$ID $ID_LIKE"
+        for distro in "${candidates[@]}"; do
+            case $distro in
+                arch|archlinux|ubuntu|debian) break ;;
+            esac
+        done
+    fi
     if [[ $distro == "arch" || $distro == "archlinux" ]]; then
         if ! command -v yay &> /dev/null; then
             echo "Error: 'yay' is used for Arch Linux dependency installation."
@@ -181,6 +193,9 @@ function install_deps() {
             libpipewire-0.3-dev libfontconfig-dev libfreetype-dev \
             nasm \
             #
+    else
+        echo "Error: Unsupported distribution '$distro'." >&2
+        return 1
     fi
 }
 
