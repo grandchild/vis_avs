@@ -11,11 +11,19 @@
 /out/
 /*wine*/
 /dist/
+/target*/
+/experiments/
+/ref/
+/.nomedia
+
+__pycache__/
 
 # IDEs
 .idea/
 .vs/
 *.VC.db
+*~
+\#*\#
 
 # test files
 .gdb_history
@@ -24,6 +32,11 @@ winedbg_history
 /ResourceHacker*
 /*.exe
 /*test*
+/*.mp4
+/*.mpv
+/*.webm
+/*.avs
+/*.avs-preset
 
 # syncthing
 .stfolder/
