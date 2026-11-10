@@ -238,6 +238,9 @@ case $task in
     "run-rust-cli")
         (run_rust_cli "$@")
         ;;
+    "run-ui")
+        (run_rust_ui "$@")
+        ;;
     "check-clang-format")
         (check_clang_format "$1")
         ;;
@@ -265,6 +268,7 @@ case $task in
         echo "    build-linux32 [verbose]"
         echo "    build-linux64 [verbose]"
         echo "    run-rust-cli <preset>"
+        echo "    run-ui <preset>"
         echo "    check-clang-format [dump]"
         echo "    all-checks [verbose]"
         echo "    clean"
