@@ -1,0 +1,27 @@
+# 2021-11-19 [clean] Reformat all files with clang-format
+32631ebd6e791f049816aed12b05ab5f634d2cae
+
+# 2022-10-28 [clean] Reformat timing.c & missed spots elsewhere
+d6d5013f7222f55c3b07852aa4119294bb4972fe
+
+# 2022-02-25 [clean] Apply compact switch-case-block formatting
+33139476c88eb04431974f8320aead61a650e02c
+
+# 2022-04-09 [clean][msvc] Revert clang-format for asm macros
+cfb6d9c223c1d2b36ac758f4e3a5a9e5ee04f1ed
+
+# 2022-10-28 [clean] Reformat ns-eel/ with compact switch/case
+c00969b795d1f56ed28ff2921076777fe9ca9d7d
+
+# 2023-03-13 [clean] Reformat with InsertBraces and Clang 15
+c95e9e06d394c5d303fe0bd415f6badef9ebb9a8
+
+# 2024-10-06 [clean] Reformat with clang-format 18
+189a188747e16227cbeb13ad23e0d92a43400fde
+
+# 2024-10-31 [clean] Reformat with clang-format 18 some more
+a0ed955f453170eb58d15b77e857474053187bd2
+
+# 2026-02-05 [clean] Update labelled blocks for clang-format v21
+db2a9de46bf94db7afe546b6460da74c5950c67d
+
