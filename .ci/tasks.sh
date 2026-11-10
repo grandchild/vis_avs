@@ -83,7 +83,6 @@ function run_winamp() {
     fi
     winamp_dir=$1
     cp build_win32/vis_avs.dll "$winamp_dir/Plugins/"
-    export WINEARCH=win32
     wine "$winamp_dir/winamp.exe" || return 1
 }
 
