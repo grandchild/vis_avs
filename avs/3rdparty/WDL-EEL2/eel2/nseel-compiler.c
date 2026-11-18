@@ -5306,6 +5306,8 @@ NSEEL_VMCTX NSEEL_VM_alloc() // return a handle
     ctx->ram_state->abs_mask[0] = ctx->ram_state->abs_mask[1]   = WDL_UINT64_CONST(0x7FFFFFFFFFFFFFFF);
     ctx->ram_state->maxblocks = NSEEL_RAM_BLOCKS_DEFAULTMAX;
     ctx->ram_state->closefact = NSEEL_CLOSEFACTOR;
+    ctx->pre_compile_hook = NULL;
+    ctx->post_compile_hook = NULL;
   }
   return ctx;
 }
