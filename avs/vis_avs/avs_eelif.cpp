@@ -111,7 +111,7 @@ static double getspec(AVS_Instance* avs, double* band, double* bandw, double* ch
 }
 
 static double getosc(AVS_Instance* avs, double* band, double* bandw, double* chan) {
-    return getvis((unsigned char*)&avs->eel_state.visdata[AUDIO_BUFFER_LEN * 2],
+    return getvis((unsigned char*)&avs->eel_state.visdata[1],
                   (int)(*band * AUDIO_BUFFER_LEN),
                   (int)(*bandw * AUDIO_BUFFER_LEN),
                   (int)(*chan + 0.5),
