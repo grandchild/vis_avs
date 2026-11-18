@@ -195,6 +195,7 @@ void AVS_EEL_IF_init(AVS_Instance* avs) {
     NSEEL_addfunc_retval("getspec", 3, NSEEL_PProc_THIS, (void*)getspec);
     NSEEL_addfunc_retval("gettime", 1, NSEEL_PProc_THIS, (void*)gettime);
     NSEEL_addfunc_retval("getkbmouse", 1, NSEEL_PProc_THIS, (void*)getmouse);
+    avs->eel_state.log_errors = true;
 }
 void AVS_EEL_IF_quit(AVS_Instance* avs) { NSEEL_quit(); }
 
