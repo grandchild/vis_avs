@@ -47,7 +47,7 @@ class E_FastBright : public Configurable_Effect<FastBright_Info, FastBright_Conf
     virtual int save_legacy(unsigned char* data);
     virtual E_FastBright* clone() { return new E_FastBright(*this); }
 
-#ifdef NO_MMX
+#ifndef SIMD_MODE_X86_SSE
     int tab[3][256];
 #endif
 };
