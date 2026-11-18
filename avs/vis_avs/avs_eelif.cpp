@@ -142,6 +142,12 @@ static double gettime(AVS_Instance* avs, double* sc) {
         return pos / 1000.0;
     }
 #endif  // CAN_TALK_TO_WINAMP
+    /* Once AVS gains a play time information API this could be used. */
+    // if (*sc > -1.001 && *sc < -0.999) {
+    //     return avs->get_play_time_in_ms();
+    // } else if (*sc > -2.001 && *sc < -1.999) {
+    //     return avs->get_play_length_in_ms();
+    // }
     return avs->get_current_time_in_ms() / 1000.0 - *sc;
 }
 
