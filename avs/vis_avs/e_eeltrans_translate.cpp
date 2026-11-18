@@ -55,7 +55,7 @@ class Translator {
 };
 
 static void strtolower(std::string& input) {
-    for (unsigned int i = 0; i < input.size(); ++i) {
+    for (std::string::size_type i = 0; i < input.size(); ++i) {
         input[i] = tolower(input[i]);
     }
 }
@@ -67,7 +67,7 @@ static void join(std::string& output,
         case 0: output = ""; break;
         default:
             output = input[0];
-            for (unsigned int i = 1; i < input.size(); ++i) {
+            for (std::string::size_type i = 1; i < input.size(); ++i) {
                 output += delimiter + input[i];
             }
             break;
@@ -80,8 +80,8 @@ static void split(std::vector<std::string>& output,
                   int limit = -1) {
     output.clear();
     if (limit < 0) {
-        unsigned int lastpos = 0;
-        unsigned int pos = input.find(delimiter);
+        std::string::size_type lastpos = 0;
+        std::string::size_type pos = input.find(delimiter);
         while (pos != std::string::npos) {
             output.push_back(input.substr(lastpos, pos - lastpos));
             lastpos = pos + delimiter.size();
@@ -89,8 +89,8 @@ static void split(std::vector<std::string>& output,
         }
         output.push_back(input.substr(lastpos));
     } else if (limit > 0) {
-        unsigned int lastpos = 0;
-        unsigned int pos = input.find(delimiter);
+        std::string::size_type lastpos = 0;
+        std::string::size_type pos = input.find(delimiter);
         for (int i = 1; (i < limit) && (pos != std::string::npos); ++i) {
             output.push_back(input.substr(lastpos, pos - lastpos));
             lastpos = pos + delimiter.size();
@@ -101,7 +101,7 @@ static void split(std::vector<std::string>& output,
 }
 
 static void spec_trim(std::string& s) {
-    unsigned int r = s.find_first_not_of(" \x0D\x0A" NEWLINE);
+    std::string::size_type r = s.find_first_not_of(" \x0D\x0A" NEWLINE);
     if (r != std::string::npos) {
         s.erase(0, r);
         r = s.find_last_not_of(" \x0D\x0A" NEWLINE);
@@ -116,7 +116,7 @@ static void spec_trim(std::string& s) {
 static void string_replace(std::string& input,
                            const std::string& from,
                            const std::string& to) {
-    unsigned int pos = input.find(from);
+    std::string::size_type pos = input.find(from);
     while (pos != std::string::npos) {
         input.replace(pos, from.size(), to);
         pos = input.find(from, pos + to.size());
@@ -129,7 +129,7 @@ static void string_replace_insensitive(std::string& input,
     std::string tmp = input;
     strtolower(tmp);
     strtolower(from);
-    unsigned int pos = tmp.find(from);
+    std::string::size_type pos = tmp.find(from);
     while (pos != std::string::npos) {
         input.replace(pos, from.size(), to);
         tmp.replace(pos, from.size(), to);
@@ -137,9 +137,9 @@ static void string_replace_insensitive(std::string& input,
     }
 }
 
-static unsigned int parse_bracket(const std::string& input) {
+static std::string::size_type parse_bracket(const std::string& input) {
     int brackets = 0;
-    for (unsigned int i = 0; i < input.size(); ++i) {
+    for (std::string::size_type i = 0; i < input.size(); ++i) {
         switch (input[i]) {
             case '(': brackets++; break;
             case ')':
@@ -168,11 +168,11 @@ static void make_execs(std::vector<std::string>& input) {
 ///////////////////////////////
 
 void Replacement::c_style_replace(std::string& input) {
-    unsigned int i, r, r2, j;
+    std::string::size_type i, r, r2, j;
     std::vector<std::string> params, parts;
     std::string command_name;
-    std::vector<unsigned int> tokens;
-    std::vector<unsigned int> lengths;
+    std::vector<std::string::size_type> tokens;
+    std::vector<std::string::size_type> lengths;
     std::string tmp;
     std::string rest;
 
@@ -187,7 +187,7 @@ void Replacement::c_style_replace(std::string& input) {
     }
 
     bool last_alpha, this_alpha = false;
-    unsigned int last_part_pos = 0;
+    std::string::size_type last_part_pos = 0;
     // Parse the macro token string
     for (j = 0; j < to.size(); ++j) {
         last_alpha = this_alpha;
@@ -256,7 +256,7 @@ void Replacement::c_style_replace(std::string& input) {
             // replaced.
             com_params =
                 com_mid.substr(command_name.size() + 1, r2 - command_name.size() - 1);
-            unsigned int LastComma = 0;
+            std::string::size_type LastComma = 0;
             int Brackets = 0;
             params.clear();
             for (j = 0; j < com_params.size(); ++j) {
@@ -310,7 +310,7 @@ void Translator::do_replacements(std::string& input) {
 }
 
 void Translator::command_split(std::vector<std::string>& output, std::string input) {
-    unsigned int last_semicolon = 0, i;
+    std::string::size_type last_semicolon = 0, i;
     int brackets = 0;
     output.clear();
     input += ';';
@@ -345,7 +345,7 @@ std::string Translator::transform_code(std::string input, int indent, bool do_pa
     std::string tmp_linear_form, tmp_assign_form, tmp_exec_form, tmp_plus_form;
     this->command_split(in_field, input);
     out_field.clear();
-    for (unsigned int i = 0; i < in_field.size(); ++i) {
+    for (std::string::size_type i = 0; i < in_field.size(); ++i) {
         tmp_item = in_field[i];
         spec_trim(tmp_item);
         if (!tmp_item.empty()) {
@@ -401,8 +401,8 @@ std::string Translator::transform_code(std::string input, int indent, bool do_pa
 
 std::string Translator::parse_command(std::string input, int indent) {
     std::string tmp_output;
-    unsigned int r, r2, last_comma;
-    unsigned int i;
+    std::string::size_type r, r2, last_comma;
+    std::string::size_type i;
     int brackets = 0;
     std::string cmd_name, cmd_params;
     r = input.find('(');
@@ -476,8 +476,8 @@ void Translator::handle_comment(std::string const& comment) {
     if (comment[0] != '$') {
         return;
     }
-    unsigned int split_index = comment.find('=');
-    unsigned int r;
+    std::string::size_type split_index = comment.find('=');
+    std::string::size_type r;
     std::string tmp;
 
     if (split_index != std::string::npos) {
@@ -527,7 +527,7 @@ void Translator::handle_comment(std::string const& comment) {
 }
 
 void Translator::read_settings_from_comments(std::string& input) {
-    unsigned int r, r2 = std::string::npos;
+    std::string::size_type r, r2 = std::string::npos;
     r = input.find_first_of("/#");
     while ((r != std::string::npos) && (r2 == std::string::npos)) {
         switch (input[r]) {
