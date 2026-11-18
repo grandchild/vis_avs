@@ -99,11 +99,13 @@ class AVS_Instance {
         /* Global memory for such things as gmegabuf & regXX vars. Usually shared among
            all EEL VMs (i.e. an intra-effect shared code context) but we need separation
            per AVS instance. */
-        void* global_ram;
+        void* global_ram = nullptr;
         char visdata[2][2][AUDIO_BUFFER_LEN];
-        bool log_errors;
-        const char* (*pre_compile_hook)(void* ctx, char* code, void* avs_instance);
-        void (*post_compile_hook)(void* avs_instance);
+        bool log_errors = false;
+        const char* (*pre_compile_hook)(void* ctx,
+                                        char* code,
+                                        void* avs_instance) = nullptr;
+        void (*post_compile_hook)(void* avs_instance) = nullptr;
 
         void error(const char* error_str);
         void clear_errors();
@@ -111,7 +113,7 @@ class AVS_Instance {
         size_t error_state() { return this->error_ring_head; }
 
        private:
-        lock_t* errors_lock;
+        lock_t* errors_lock = nullptr;
         static constexpr size_t num_errors = 16;
         std::string error_ring[num_errors];
         size_t error_ring_head = 0;
