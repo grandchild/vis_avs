@@ -1,6 +1,6 @@
-#ifndef NO_PIPEWIRE
-
 #include "audio_in.h"
+
+#ifndef NO_PIPEWIRE
 #include "audio_libpipewire.h"
 
 #include "../platform.h"
@@ -79,7 +79,7 @@ static const struct pw_stream_events stream_events = {
 AVS_Audio_Input* audio_in_start(avs_audio_input_handler callback, void* data) {
     auto pw = new LibPipewire(callback, data);
     if (!pw->loaded) {
-        log_err("failed to load pipewire: %s", pw->load_error.c_str());
+        log_warn("failed to load pipewire: %s", pw->load_error.c_str());
         free(pw);
         return nullptr;
     }
