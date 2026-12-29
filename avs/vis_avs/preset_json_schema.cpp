@@ -1,8 +1,10 @@
 #include "e_root.h"
+#include "e_unknown.h"
 
 #include "effect_library.h"
 
 #include "../3rdparty/json.h"
+#include "../util.h"
 
 #include <algorithm>  // std::sort
 #include <string>
@@ -86,6 +88,22 @@ static json config_schema(const Parameter* parameters, uint32_t num_parameters) 
     return s;
 }
 
+static json unknown_config_schema() {
+    json s;
+    s["type"] = "object";
+    s["properties"]["Legacy ID"] = {
+        {"type", "integer"}, {"minimum", INT32_MIN}, {"maximum", DLLRENDERBASE - 1}};
+    s["properties"]["Legacy APE ID"] = {{"type", "string"},
+                                        {"contentEncoding", "base64"},
+                                        {"minLength", 44},
+                                        {"maxLength", 44}};
+    s["properties"]["Data"] = {{"type", "string"}, {"contentEncoding", "base64"}};
+    s["required"] = {"Data"};
+    s["oneOf"] = {{{"required", {"Legacy ID"}}}, {{"required", {"Legacy APE ID"}}}};
+    s["additionalProperties"] = false;
+    return s;
+}
+
 std::string preset_json_schema(std::string uri_domain) {
     json s;
     s["$schema"] = "https://json-schema.org/draft/2020-12/schema";
@@ -128,7 +146,6 @@ std::string preset_json_schema(std::string uri_domain) {
     s["$defs"]["effects"]["items"]["properties"]["comment"]["description"] =
         "General comment about the effect";
     s["$defs"]["effects"]["items"]["properties"]["effect"]["type"] = "string";
-    s["$defs"]["effects"]["items"]["properties"]["effect"]["enum"] = json::array();
 
     // We have to repeat the conditional fields with just `true` here so that
     // `addtionalProperties=false` doesn't reject them. This does (falsely) allow the
@@ -136,35 +153,11 @@ std::string preset_json_schema(std::string uri_domain) {
     // https://json-schema.org/understanding-json-schema/reference/object#extending
     s["$defs"]["effects"]["items"]["properties"]["config"] = true;
     s["$defs"]["effects"]["items"]["properties"]["components"] = true;
-    s["$defs"]["effects"]["items"]["additionalProperties"] = false;
 
     s["$defs"]["effects"]["items"]["required"] = {"effect"};
 
     // The schema needs to express
     //   "If effect='Foo' then only allow a 'config' section that's valid for 'Foo'".
-    //
-    // This is a bit cumbersome in JSON-schema. Use an "allOf-if-then" construct as
-    // recommended and explained in the second half of the if-then-else section of the
-    // JSON-schema docs:
-    // https://json-schema.org/understanding-json-schema/reference/conditionals#ifthenelse
-    //
-    // The gist is to create a (sorted) list of valid values for "effect" first, then
-    // add an "allOf" section with if/then sections for each effect where the if
-    // matches the effect name, and the then section contains the schema for the config
-    // parameters of that effect:
-    //   "properties": {
-    //     ...
-    //     "effect": {"enum": ["Foo", "Bar", ...]},
-    //     "config": true,  // here, only specify that the field may exist
-    //     ...
-    //   },
-    //   "allOf": [
-    //     {
-    //       "if": {"properties": {"effect": {"const": "Foo"}}},
-    //       "then": {"properties": {"config": { "type": "object", "properties": ... }}}
-    //     },
-    //     ...
-    //   ]
     s["$defs"]["effects"]["items"]["allOf"] = json::array();
     std::vector<Effect_Info*> effect_infos;
     for (auto const& entry : g_effect_lib) {
@@ -174,14 +167,21 @@ std::string preset_json_schema(std::string uri_domain) {
         return std::string(a->get_name()) < b->get_name();
     });
     for (auto const& info : effect_infos) {
-        if (info->is_createable_by_user()) {
+        const bool is_unknown = info->get_handle() == Unknown_Info::handle;
+        if (info->is_createable_by_user() || is_unknown) {
             auto effect_name = info->get_name();
-            s["$defs"]["effects"]["items"]["properties"]["effect"]["enum"].push_back(
-                effect_name);
             json if_effect_then_config;
             if_effect_then_config["if"]["properties"]["effect"]["const"] = effect_name;
+            if_effect_then_config["then"]["properties"] =
+                s["$defs"]["effects"]["items"]["properties"];
+            if_effect_then_config["then"]["additionalProperties"] = false;
             if_effect_then_config["then"]["properties"]["config"] =
-                config_schema(info->get_parameters(), info->get_num_parameters());
+                is_unknown
+                    ? unknown_config_schema()
+                    : config_schema(info->get_parameters(), info->get_num_parameters());
+            if (is_unknown) {
+                if_effect_then_config["then"]["required"] = {"config"};
+            }
             if (info->can_have_child_components()) {
                 if_effect_then_config["then"]["properties"]["components"]["$ref"] =
                     "#/$defs/effects";

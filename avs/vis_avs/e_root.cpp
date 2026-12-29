@@ -15,8 +15,9 @@
     data[pos + 1] = (y >> 8) & 255;  \
     data[pos + 2] = (y >> 16) & 255; \
     data[pos + 3] = (y >> 24) & 255
-#define GET_INT() \
-    (data[pos] | (data[pos + 1] << 8) | (data[pos + 2] << 16) | (data[pos + 3] << 24))
+#define GET_INT()                                                      \
+    (int32_t)(data[pos] | (data[pos + 1] << 8) | (data[pos + 2] << 16) \
+              | ((uint32_t)data[pos + 3] << 24))
 
 constexpr Parameter Root_Info::contributor_parameters[];
 constexpr Parameter Root_Info::remix_parameters[];
@@ -115,7 +116,7 @@ void E_Root::load_legacy(unsigned char* data, int len) {
     if (len >= 1) {
         this->config.clear = data[pos++];
     }
-    while (pos < len) {
+    while (len - pos >= 4) {
         int legacy_effect_id = GET_INT();
         char legacy_effect_ape_id[LEGACY_APE_ID_LENGTH + 1];
         legacy_effect_ape_id[0] = '\0';
@@ -133,15 +134,17 @@ void E_Root::load_legacy(unsigned char* data, int len) {
         }
         int l_len = GET_INT();
         pos += 4;
-        if (pos + l_len > len || l_len < 0) {
+        if (l_len < 0 || l_len > len - pos) {
             break;
         }
 
-        Effect* new_effect =
-            component_factory_legacy(legacy_effect_id, legacy_effect_ape_id, this->avs);
+        std::unique_ptr<Effect> new_effect(component_factory_legacy(
+            legacy_effect_id, legacy_effect_ape_id, this->avs));
         new_effect->load_legacy(data + pos, l_len);
         pos += l_len;
-        this->insert(new_effect, this, INSERT_CHILD);
+        if (this->insert(new_effect.get(), this, INSERT_CHILD)) {
+            new_effect.release();
+        }
     }
     this->config.warmup_frames = -1;
 }
@@ -159,15 +162,11 @@ int E_Root::save_legacy(unsigned char* data) {
         int32_t legacy_effect_id = effect->get_legacy_id();
         if (legacy_effect_id == Unknown_Info::legacy_id) {
             auto unknown = (E_Unknown*)effect;
-            if (!unknown->legacy_ape_id[0]) {
-                PUT_INT(unknown->legacy_id);
-                pos += 4;
-            } else {
-                PUT_INT(DLLRENDERBASE);
-                pos += 4;
-                memcpy(data + pos, unknown->legacy_ape_id, LEGACY_APE_ID_LENGTH);
-                pos += LEGACY_APE_ID_LENGTH;
+            int header_size = unknown->save_legacy_header(data + pos);
+            if (header_size < 0) {
+                return -1;
             }
+            pos += header_size;
         } else {
             if (legacy_effect_id == -1) {
                 PUT_INT(DLLRENDERBASE);
@@ -185,6 +184,9 @@ int E_Root::save_legacy(unsigned char* data) {
         }
 
         int t = effect->save_legacy(data + pos + 4);
+        if (t < 0) {
+            return -1;
+        }
         PUT_INT(t);
         pos += 4 + t;
     }

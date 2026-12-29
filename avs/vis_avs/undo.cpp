@@ -87,11 +87,14 @@ void C_UndoItem::set(const void* _data, int _length, bool _isdirty) {
 
 void C_UndoStack::save_undo(AVS_Instance* avs, bool save_secondary) {
     // Save to the undo buffer (sets the dirty bit for this item)
-    auto item = new C_UndoItem;
     C_UndoItem* old = list[list_pos];
 
     size_t size = 0;
     auto data = avs->preset_save_legacy(&size, /*secondary*/ save_secondary);
+    if (data == nullptr) {
+        return;
+    }
+    auto item = new C_UndoItem;
     item->set(data, (int)size, false);
 
     // Only add it to the stack if it has changed.

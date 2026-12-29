@@ -36,8 +36,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "effect_info.h"
 
 struct Unknown_Config : public Effect_Config {
-    std::string id;
-    std::string config;
+    int64_t legacy_id = INT64_MIN;
+    std::string legacy_ape_id;
+    std::string data;
 };
 
 struct Unknown_Info : public Effect_Info {
@@ -47,10 +48,11 @@ struct Unknown_Info : public Effect_Info {
     static constexpr int32_t legacy_id = -3;
     static constexpr char const* legacy_ape_id = nullptr;
 
-    static constexpr uint32_t num_parameters = 2;
+    static constexpr uint32_t num_parameters = 3;
     static constexpr Parameter parameters[num_parameters] = {
-        P_STRING(offsetof(Unknown_Config, id), "ID"),
-        P_STRING(offsetof(Unknown_Config, config), "Config Data"),
+        P_INT(offsetof(Unknown_Config, legacy_id), "Legacy ID"),
+        P_STRING(offsetof(Unknown_Config, legacy_ape_id), "Legacy APE ID"),
+        P_STRING(offsetof(Unknown_Config, data), "Data"),
     };
 
     virtual bool is_createable_by_user() const { return false; }
@@ -68,11 +70,13 @@ class E_Unknown : public Configurable_Effect<Unknown_Info, Unknown_Config> {
                        int w,
                        int h);
     virtual void load(json& data);
+    virtual json save();
     virtual void load_legacy(unsigned char* data, int len);
     virtual int save_legacy(unsigned char* data);
     virtual E_Unknown* clone() { return new E_Unknown(*this); }
     virtual void set_id(int builtin_id, const char* ape_id);
+    int save_legacy_header(unsigned char* data);
 
-    int legacy_id;
-    char legacy_ape_id[LEGACY_APE_ID_LENGTH];
+   private:
+    json json_data = nullptr;
 };

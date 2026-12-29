@@ -14,6 +14,7 @@ Effect::Effect(const Effect& other)
     : handle(h_components.get()),
       avs(other.avs),
       enabled(other.enabled),
+      comment(other.comment),
       children(other.children),
       child_handles_for_api(nullptr) {}
 Effect& Effect::operator=(const Effect& other) {
@@ -21,6 +22,7 @@ Effect& Effect::operator=(const Effect& other) {
         this->handle = h_components.get();
         this->avs = other.avs;
         this->enabled = other.enabled;
+        this->comment = other.comment;
         this->children = other.children;
         this->child_handles_for_api = nullptr;
     }
@@ -212,9 +214,10 @@ uint32_t Effect::string_load_legacy(const char* src,
     if (max_length < sizeof(uint32_t)) {
         return 0;
     }
-    uint32_t size = *((uint32_t*)src);
+    uint32_t size = 0;
+    memcpy(&size, src, sizeof(size));
     uint32_t pos = sizeof(uint32_t);
-    if (size > 0 && max_length >= size) {
+    if (size > 0 && size <= max_length - pos) {
         dest.assign(&src[pos], size);
         pos += size;
         // So far so good. But some older effects's save format has length-prefixed

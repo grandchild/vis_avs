@@ -49,8 +49,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
     data[pos + 1] = (y >> 8) & 255;  \
     data[pos + 2] = (y >> 16) & 255; \
     data[pos + 3] = (y >> 24) & 255
-#define GET_INT() \
-    (data[pos] | (data[pos + 1] << 8) | (data[pos + 2] << 16) | (data[pos + 3] << 24))
+#define GET_INT()                                                      \
+    (int32_t)(data[pos] | (data[pos + 1] << 8) | (data[pos + 2] << 16) \
+              | ((uint32_t)data[pos + 3] << 24))
 
 // TODO [feature]: Make these globally configurable again.
 int config_seh = 1;
@@ -678,6 +679,9 @@ void E_EffectList::load_legacy(unsigned char* data, int len) {
     }
     uint8_t mode[4] = {0, 0, 0, 0};
     if (first_mode_byte & 0x80) {  // true for 99.99% of known legacy preset files.
+        if (len - pos < 4) {
+            return;
+        }
         first_mode_byte &= ~0x80;
         mode[0] = first_mode_byte | data[pos++];
         mode[1] = data[pos++];
@@ -692,46 +696,46 @@ void E_EffectList::load_legacy(unsigned char* data, int len) {
     this->config.output_blend_mode = (mode[2] & 0b111111) ^ 1;
     int ext = (int)mode[3] + 5;
     if (ext > 5) {
-        if (pos < ext) {
+        if (pos < ext && len - pos >= 4) {
             this->config.input_blend_adjustable = GET_INT();
             pos += 4;
         }
-        if (pos < ext) {
+        if (pos < ext && len - pos >= 4) {
             this->config.output_blend_adjustable = GET_INT();
             pos += 4;
         }
-        if (pos < ext) {
+        if (pos < ext && len - pos >= 4) {
             this->config.input_blend_buffer = GET_INT();
             pos += 4;
         }
-        if (pos < ext) {
+        if (pos < ext && len - pos >= 4) {
             this->config.output_blend_buffer = GET_INT();
             pos += 4;
         }
-        if (pos < ext) {
+        if (pos < ext && len - pos >= 4) {
             this->config.input_blend_buffer_invert = GET_INT();
             pos += 4;
         }
-        if (pos < ext) {
+        if (pos < ext && len - pos >= 4) {
             this->config.output_blend_buffer_invert = GET_INT();
             pos += 4;
         }
-        if (pos < ext - 4) {
+        if (pos < ext - 4 && len - pos >= 4) {
             this->config.on_beat = GET_INT();
             pos += 4;
         }
-        if (pos < ext - 4) {
+        if (pos < ext - 4 && len - pos >= 4) {
             this->config.on_beat_frames = GET_INT();
             pos += 4;
         }
     }
-    while (pos < len) {
+    while (len - pos >= 4) {
         int legacy_effect_id = GET_INT();
         char legacy_effect_ape_id[LEGACY_APE_ID_LENGTH + 1];
         legacy_effect_ape_id[0] = '\0';
         pos += 4;
         if (legacy_effect_id >= DLLRENDERBASE) {
-            if (pos + 32 > len) {
+            if (len - pos < LEGACY_APE_ID_LENGTH) {
                 break;
             }
             memcpy(legacy_effect_ape_id, data + pos, LEGACY_APE_ID_LENGTH);
@@ -743,7 +747,7 @@ void E_EffectList::load_legacy(unsigned char* data, int len) {
         }
         int l_len = GET_INT();
         pos += 4;
-        if (pos + l_len > len || l_len < 0) {
+        if (l_len < 0 || l_len > len - pos) {
             break;
         }
 
@@ -754,9 +758,8 @@ void E_EffectList::load_legacy(unsigned char* data, int len) {
                         EffectList_Info::legacy_v28_ape_id,
                         LEGACY_APE_ID_LENGTH)) {
             int effect_end = pos + l_len;
-            // pos += 4;
-            if (len - pos >= 4) {
-                this->config.use_code = *(uint32_t*)(&data[pos]);
+            if (effect_end - pos >= 4) {
+                this->config.use_code = GET_INT();
                 pos += 4;
             }
             auto* str = (char*)data;
@@ -764,12 +767,15 @@ void E_EffectList::load_legacy(unsigned char* data, int len) {
                 &str[pos], this->config.init, effect_end - pos);
             pos += Effect::string_load_legacy(
                 &str[pos], this->config.frame, effect_end - pos);
+            pos = effect_end;
         } else {
-            auto effect = component_factory_legacy(
-                legacy_effect_id, legacy_effect_ape_id, this->avs);
+            std::unique_ptr<Effect> effect(component_factory_legacy(
+                legacy_effect_id, legacy_effect_ape_id, this->avs));
             effect->load_legacy(data + pos, l_len);
             pos += l_len;
-            this->insert(effect, this, INSERT_CHILD);
+            if (this->insert(effect.get(), this, INSERT_CHILD)) {
+                effect.release();
+            }
         }
     }
 }
@@ -836,15 +842,11 @@ int E_EffectList::save_legacy(unsigned char* data) {
         int32_t legacy_effect_id = effect->get_legacy_id();
         if (legacy_effect_id == Unknown_Info::legacy_id) {
             auto unknown = (E_Unknown*)effect;
-            if (!unknown->legacy_ape_id[0]) {
-                PUT_INT(unknown->legacy_id);
-                pos += 4;
-            } else {
-                PUT_INT(DLLRENDERBASE);
-                pos += 4;
-                memcpy(data + pos, unknown->legacy_ape_id, LEGACY_APE_ID_LENGTH);
-                pos += LEGACY_APE_ID_LENGTH;
+            int header_size = unknown->save_legacy_header(data + pos);
+            if (header_size < 0) {
+                return -1;
             }
+            pos += header_size;
         } else {
             if (legacy_effect_id == -1) {
                 PUT_INT(DLLRENDERBASE);
@@ -861,6 +863,9 @@ int E_EffectList::save_legacy(unsigned char* data) {
         }
 
         int t = effect->save_legacy(data + pos + 4);
+        if (t < 0) {
+            return -1;
+        }
         PUT_INT(t);
         pos += 4 + t;
     }

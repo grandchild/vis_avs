@@ -246,8 +246,11 @@ class AVS {
         return avs_preset_set_legacy(this->handle, preset, preset_length);
     }
     std::vector<uint8_t> get_legacy() const {
-        size_t preset_length;
+        size_t preset_length = 0;
         auto preset = avs_preset_get_legacy(this->handle, &preset_length);
+        if (preset == nullptr) {
+            return {};
+        }
         return std::vector<uint8_t>(preset, preset + preset_length);
     }
     void save_legacy(const char* file_path) const {

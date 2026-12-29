@@ -166,12 +166,15 @@ bool AVS_Instance::preset_load_file(const char* file_path, bool with_transition)
     bool success = false;
     FILE* fp = fopen(file_path, "rb");
     if (fp != nullptr) {
-        fseek(fp, 0, SEEK_END);
-        size_t len = ftell(fp);
-        fseek(fp, 0, SEEK_SET);
-        if (len > MAX_LEGACY_PRESET_FILESIZE_BYTES) {
-            len = MAX_LEGACY_PRESET_FILESIZE_BYTES;
+        int seek_result = fseek(fp, 0, SEEK_END);
+        long file_size = ftell(fp);
+        if (seek_result != 0 || file_size < 0 || fseek(fp, 0, SEEK_SET) != 0) {
+            fclose(fp);
+            this->error = "Cannot determine preset file size: ";
+            this->error += file_path;
+            return false;
         }
+        size_t len = (size_t)file_size;
         auto data = (uint8_t*)calloc(len, 1);
         if (data == nullptr) {
             fclose(fp);
@@ -179,8 +182,12 @@ bool AVS_Instance::preset_load_file(const char* file_path, bool with_transition)
             this->error += file_path;
             return success;
         }
-        if (!fread(data, 1, len, fp)) {
-            len = 0;
+        if (fread(data, 1, len, fp) != len) {
+            fclose(fp);
+            free(data);
+            this->error = "Cannot read preset file: ";
+            this->error += file_path;
+            return false;
         }
         fclose(fp);
         success = this->preset_load_legacy(data, len, with_transition);
@@ -218,7 +225,8 @@ bool AVS_Instance::preset_load_legacy(const uint8_t* preset,
                                       size_t preset_length,
                                       bool with_transition) {
     auto file_magic_length = strlen(AVS_Instance::legacy_file_magic);
-    if (preset_length > file_magic_length + 2
+    if (preset != nullptr && preset_length >= file_magic_length + 1
+        && preset_length <= MAX_LEGACY_PRESET_FILESIZE_BYTES
         && !memcmp(preset, AVS_Instance::legacy_file_magic, file_magic_length - 2)
         && preset[file_magic_length - 2] >= '1' && preset[file_magic_length - 2] <= '2'
         && preset[file_magic_length - 1] == '\x1a') {
@@ -241,6 +249,9 @@ bool AVS_Instance::preset_load_legacy(const uint8_t* preset,
 
 bool AVS_Instance::preset_save_file(const char* file_path, bool as_remix, bool indent) {
     auto preset_str = this->preset_save(as_remix, indent);
+    if (preset_str == nullptr) {
+        return false;
+    }
     FILE* fp = fopen(file_path, "wb");
     if (fp != nullptr) {
         fwrite(preset_str, 1, strlen(preset_str), fp);
@@ -257,6 +268,9 @@ int AVS_Instance::preset_save_file_legacy(const char* file_path) {
     int result = -1;
     size_t size = 0;
     auto data = this->preset_save_legacy(&size);
+    if (data == nullptr) {
+        return -1;
+    }
     if (size < MAX_LEGACY_PRESET_FILESIZE_BYTES) {
         FILE* fp = fopen(file_path, "wb");
         if (fp != nullptr) {
@@ -294,28 +308,33 @@ const char* AVS_Instance::preset_save(bool as_remix, bool indent) {
 
 const uint8_t* AVS_Instance::preset_save_legacy(size_t* preset_length_out,
                                                 bool secondary) {
+    if (preset_length_out == nullptr) {
+        this->error = "Missing legacy preset length output";
+        return nullptr;
+    }
+    *preset_length_out = 0;
     if (this->preset_legacy_save_buffer == nullptr) {
         this->preset_legacy_save_buffer =
             (uint8_t*)calloc(MAX_LEGACY_PRESET_FILESIZE_BYTES, sizeof(uint8_t));
-    }
-    size_t pos = 0;
-    if (this->preset_legacy_save_buffer != nullptr && preset_length_out != nullptr) {
-        auto file_magic_length = strlen(AVS_Instance::legacy_file_magic);
-        memcpy(this->preset_legacy_save_buffer,
-               AVS_Instance::legacy_file_magic,
-               file_magic_length);
-        pos += file_magic_length;
-        auto legacy_preset_content =
-            this->preset_legacy_save_buffer + file_magic_length;
-        lock_lock(this->render_lock);
-        if (secondary) {
-            pos += this->root_secondary.save_legacy(legacy_preset_content);
-        } else {
-            pos += this->root.save_legacy(legacy_preset_content);
+        if (this->preset_legacy_save_buffer == nullptr) {
+            this->error = "Out of memory while saving legacy preset";
+            return nullptr;
         }
-        lock_unlock(this->render_lock);
     }
-    *preset_length_out = pos;
+    auto file_magic_length = strlen(AVS_Instance::legacy_file_magic);
+    memcpy(this->preset_legacy_save_buffer,
+           AVS_Instance::legacy_file_magic,
+           file_magic_length);
+    auto legacy_preset_content = this->preset_legacy_save_buffer + file_magic_length;
+    lock_lock(this->render_lock);
+    int length = (secondary ? this->root_secondary : this->root)
+                     .save_legacy(legacy_preset_content);
+    lock_unlock(this->render_lock);
+    if (length < 0) {
+        this->error = "Preset contains an unknown effect without valid legacy data";
+        return nullptr;
+    }
+    *preset_length_out = file_magic_length + length;
     return this->preset_legacy_save_buffer;
 }
 

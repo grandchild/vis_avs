@@ -33,56 +33,167 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "constants.h"
 
+#include "../util.h"
+
+#include <stdexcept>
+
+#include "../3rdparty/base64.hpp"
+
 #define PUT_INT(y)                   \
     data[pos] = (y) & 255;           \
     data[pos + 1] = (y >> 8) & 255;  \
     data[pos + 2] = (y >> 16) & 255; \
     data[pos + 3] = (y >> 24) & 255
 
-#define GET_INT() \
-    (data[pos] | (data[pos + 1] << 8) | (data[pos + 2] << 16) | (data[pos + 3] << 24))
-
 constexpr Parameter Unknown_Info::parameters[];
 
-E_Unknown::E_Unknown(AVS_Instance* avs)
-    : Configurable_Effect(avs), legacy_id(0), legacy_ape_id() {}
+static std::string decode_data(const std::string& encoded) {
+    if (encoded.size() > ((MAX_LEGACY_PRESET_FILESIZE_BYTES + 2) / 3) * 4) {
+        throw std::invalid_argument(
+            "Unknown effect data exceeds the legacy size limit");
+    }
+    auto decoded = base64::from_base64(encoded);
+    if (decoded.size() > MAX_LEGACY_PRESET_FILESIZE_BYTES
+        || base64::to_base64(decoded) != encoded) {
+        throw std::invalid_argument("Invalid base64 in unknown effect data");
+    }
+    return decoded;
+}
+
+E_Unknown::E_Unknown(AVS_Instance* avs) : Configurable_Effect(avs) {}
 
 int E_Unknown::render(char[2][2][576], int, int*, int*, int, int) { return 0; }
 
 void E_Unknown::set_id(int builtin_id, const char* ape_id) {
-    this->legacy_id = builtin_id;
-    memset(this->legacy_ape_id, 0, LEGACY_APE_ID_LENGTH);
-    if (ape_id) {
-        memcpy(this->legacy_ape_id, ape_id, LEGACY_APE_ID_LENGTH);
+    this->config.legacy_id = INT64_MIN;
+    this->config.legacy_ape_id.clear();
+    if (builtin_id < DLLRENDERBASE) {
+        this->config.legacy_id = builtin_id;
+    } else if (ape_id != nullptr) {
+        this->config.legacy_ape_id =
+            base64::to_base64(std::string(ape_id, LEGACY_APE_ID_LENGTH));
     }
 }
 
 void E_Unknown::load(json& data) {
+    Unknown_Config config;
+    json json_data = nullptr;
+    if (data.value("effect", "") == Unknown_Info::name) {
+        const auto& encoded = data.at("config");
+        if (!encoded.is_object()
+            || encoded.contains("Legacy ID") == encoded.contains("Legacy APE ID")) {
+            throw std::invalid_argument("Unknown effect needs exactly one legacy ID");
+        }
+        if (encoded.contains("Legacy ID")) {
+            const auto& id = encoded.at("Legacy ID");
+            if (!id.is_number_integer() || id < INT32_MIN || id >= DLLRENDERBASE) {
+                throw std::invalid_argument("Invalid legacy builtin effect ID");
+            }
+            config.legacy_id = id.get<int32_t>();
+        } else {
+            config.legacy_ape_id = encoded.at("Legacy APE ID").get<std::string>();
+            if (decode_data(config.legacy_ape_id).size() != LEGACY_APE_ID_LENGTH) {
+                throw std::invalid_argument("Legacy APE ID must contain 32 bytes");
+            }
+        }
+        config.data = encoded.at("Data").get<std::string>();
+        decode_data(config.data);
+    } else {
+        json_data = data;
+    }
     this->enabled = data.value("enabled", true);
     this->comment = Effect_Info::load_string(data.value("comment", json::array()));
-    if (data.contains("config")) {
-        this->config.id = data.value("effect", "");
-        this->config.config =
-            data["config"].dump(-1, ' ', false, json::error_handler_t::ignore);
+    this->config = std::move(config);
+    this->json_data = std::move(json_data);
+}
+
+json E_Unknown::save() {
+    auto data = this->json_data;
+    if (data.is_null()) {
+        if (this->save_legacy_header(nullptr) < 0) {
+            throw std::invalid_argument("Invalid unknown effect legacy identity");
+        }
+        decode_data(this->config.data);
+        data["effect"] = Unknown_Info::name;
+        auto& config = data["config"];
+        if (this->config.legacy_ape_id.empty()) {
+            config["Legacy ID"] = this->config.legacy_id;
+        } else {
+            config["Legacy APE ID"] = this->config.legacy_ape_id;
+        }
+        config["Data"] = this->config.data;
     }
+    // Allow changing the canonical fields of otherwise unknown effects
+    if (this->enabled != data.value("enabled", true)) {
+        data["enabled"] = this->enabled;
+    }
+    if (this->comment != Effect_Info::load_string(data.value("comment", json("")))) {
+        data["comment"] = Effect_Info::save_string(this->comment);
+    }
+    return data;
 }
 
 void E_Unknown::load_legacy(unsigned char* data, int len) {
     // Need to call `set_id()` first!
-    if (this->legacy_ape_id[0] != '\0') {
-        this->config.id = std::string(this->legacy_ape_id, LEGACY_APE_ID_LENGTH);
-    } else {
-        char buf[8];
-        memset(buf, 0, sizeof(buf));
-        snprintf(buf, 8, "%d", this->legacy_id);
-        this->config.id = buf;
+    this->json_data = nullptr;
+    this->config.data = base64::to_base64(std::string((char*)data, len));
+}
+
+int E_Unknown::save_legacy_header(unsigned char* data) {
+    if (!this->json_data.is_null()) {
+        log_err("Cannot export an unknown modern effect to legacy format");
+        return -1;
     }
-    this->config.config = std::string((char*)data, len);
+    const bool is_ape = !this->config.legacy_ape_id.empty();
+    const bool is_builtin = this->config.legacy_id != INT64_MIN;
+    if (is_ape == is_builtin
+        || (is_builtin
+            && (this->config.legacy_id < INT32_MIN
+                || this->config.legacy_id >= DLLRENDERBASE))) {
+        log_err("Unknown effect needs exactly one valid legacy ID");
+        return -1;
+    }
+    std::string ape_id;
+    if (is_ape) {
+        try {
+            ape_id = decode_data(this->config.legacy_ape_id);
+        } catch (const std::exception& error) {
+            log_err("Cannot export unknown APE: %s", error.what());
+            return -1;
+        }
+        if (ape_id.size() != LEGACY_APE_ID_LENGTH) {
+            log_err("Legacy APE ID must contain 32 bytes");
+            return -1;
+        }
+    }
+    const uint32_t id = is_ape ? DLLRENDERBASE : (uint32_t)this->config.legacy_id;
+    if (data == nullptr) {
+        return (int)(sizeof(id) + ape_id.size());
+    }
+    size_t pos = 0;
+    PUT_INT(id);
+    pos += sizeof(id);
+    if (is_ape) {
+        memcpy(data + pos, ape_id.data(), ape_id.size());
+        pos += ape_id.size();
+    }
+    return (int)pos;
 }
 
 int E_Unknown::save_legacy(unsigned char* data) {
-    memcpy(data, this->config.config.c_str(), this->config.config.size());
-    return (int)this->config.config.size();
+    if (!this->json_data.is_null()) {
+        log_err("Cannot export an unknown modern effect to legacy format");
+        return -1;
+    }
+    std::string decoded;
+    try {
+        decoded = decode_data(this->config.data);
+    } catch (const std::exception& error) {
+        log_err("Cannot export unknown effect data: %s", error.what());
+        return -1;
+    }
+    memcpy(data, decoded.data(), decoded.size());
+    return (int)decoded.size();
 }
 
 Effect_Info* create_Unknown_Info() { return new Unknown_Info(); }

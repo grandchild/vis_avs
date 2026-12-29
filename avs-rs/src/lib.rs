@@ -274,6 +274,9 @@ impl Avs {
         let preset_ptr = unsafe {
             avs_preset_get_legacy(self.handle, std::ptr::from_mut(&mut length_out))
         };
+        if preset_ptr.is_null() {
+            return Err(self.error("preset_get_legacy"));
+        }
         let slice = unsafe { slice::from_raw_parts(preset_ptr, length_out) };
         Ok(slice.into())
     }

@@ -487,11 +487,16 @@ inline OutputBuffer encode_into(InputIterator begin, InputIterator end) {
   typedef std::decay_t<decltype(*begin)> input_value_type;
   static_assert(std::is_same<input_value_type, char>::value ||
                 std::is_same<input_value_type, signed char>::value ||
-                std::is_same<input_value_type, unsigned char>::value);
+                std::is_same<input_value_type, unsigned char>::value,
+                "Input must contain bytes");
   typedef typename OutputBuffer::value_type output_value_type;
   static_assert(std::is_same<output_value_type, char>::value ||
                 std::is_same<output_value_type, signed char>::value ||
-                std::is_same<output_value_type, unsigned char>::value);
+                std::is_same<output_value_type, unsigned char>::value,
+                "Output must contain bytes");
+  if (begin == end) {
+    return OutputBuffer();
+  }
   const size_t binarytextsize = end - begin;
   const size_t encodedsize = (binarytextsize / 3 + (binarytextsize % 3 > 0))
                              << 2;
@@ -543,20 +548,21 @@ inline OutputBuffer encode_into(InputIterator begin, InputIterator end) {
 }
 
 template <class OutputBuffer>
-inline OutputBuffer encode_into(std::string& data) {
+inline OutputBuffer encode_into(const std::string& data) {
   return encode_into<OutputBuffer>(std::begin(data), std::end(data));
 }
 
-inline std::string to_base64(std::string data) {
+inline std::string to_base64(const std::string& data) {
   return encode_into<std::string>(std::begin(data), std::end(data));
 }
 
 template <class OutputBuffer>
-inline OutputBuffer decode_into(std::string& base64Text) {
+inline OutputBuffer decode_into(const std::string& base64Text) {
   typedef typename OutputBuffer::value_type output_value_type;
   static_assert(std::is_same<output_value_type, char>::value ||
                 std::is_same<output_value_type, signed char>::value ||
-                std::is_same<output_value_type, unsigned char>::value);
+                std::is_same<output_value_type, unsigned char>::value,
+                "Output must contain bytes");
   if (base64Text.empty()) {
     return OutputBuffer();
   }
@@ -670,12 +676,16 @@ inline OutputBuffer decode_into(InputIterator begin, InputIterator end) {
   typedef std::decay_t<decltype(*begin)> input_value_type;
   static_assert(std::is_same<input_value_type, char>::value ||
                 std::is_same<input_value_type, signed char>::value ||
-                std::is_same<input_value_type, unsigned char>::value);
+                std::is_same<input_value_type, unsigned char>::value,
+                "Input must contain bytes");
+  if (begin == end) {
+    return OutputBuffer();
+  }
   std::string data(reinterpret_cast<const char*>(&*begin), end - begin);
   return decode_into<OutputBuffer>(data);
 }
 
-inline std::string from_base64(std::string& data) {
+inline std::string from_base64(const std::string& data) {
   return decode_into<std::string>(data);
 }
 
