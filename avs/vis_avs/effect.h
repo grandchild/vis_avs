@@ -235,6 +235,10 @@ class Configurable_Effect : public Effect {
         std::swap(this->config, other.config);
         return *this;
     }
+    void swap(Configurable_Effect& other) {
+        Effect::swap(other);
+        std::swap(this->config, other.config);
+    }
     virtual bool can_have_child_components() {
         return Configurable_Effect::info.can_have_child_components();
     }
