@@ -24,6 +24,7 @@ Audio::Audio(size_t ring_buffer_length)
 }
 
 Audio::~Audio() {
+    this->audio_in_stop();
     lock_destroy(this->lock);
     if (this->fft) {
         this->fft->CleanUp();
@@ -266,5 +267,6 @@ void Audio::audio_in_start() {
 void Audio::audio_in_stop() {
     if (this->audio_in != nullptr) {
         ::audio_in_stop(this->audio_in);
+        this->audio_in = nullptr;
     }
 }
