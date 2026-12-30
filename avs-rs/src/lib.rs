@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 use std::error::Error;
 use std::ffi::{CStr, CString};
 use std::fmt;
+use std::hash::{Hash, Hasher};
 use std::os::raw::c_void;
 use std::path::Path;
 use std::rc::Rc;
@@ -629,6 +630,14 @@ pub struct AvsComponent {
 impl PartialEq for AvsComponent {
     fn eq(&self, other: &Self) -> bool {
         self.handle == other.handle
+    }
+}
+
+impl Eq for AvsComponent {}
+
+impl Hash for AvsComponent {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.handle.hash(state);
     }
 }
 
