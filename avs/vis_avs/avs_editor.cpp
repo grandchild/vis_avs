@@ -8,6 +8,7 @@
 #include "handles.h"
 #include "instance.h"
 
+#include <memory>
 #include <stdio.h>
 #include <string>
 #include <vector>
@@ -178,69 +179,57 @@ AVS_Component_Handle avs_component_create(AVS_Handle avs,
     if (!resolve_handles(avs, effect, 0, 0, &instance, &_effect)) {
         return 0;
     }
-    if (effect == Root_Info::handle) {
-        instance->error = "Cannot create a root component";
-        return 0;
-    }
-
-    Effect* component = component_factory(_effect, instance);
-    if (component == NULL) {
-        instance->error = "Failed to find internal component class";
+    if (!_effect->is_createable_by_user()) {
+        instance->error = "Effect is not user-creatable";
         return 0;
     }
     Effect* relative_to_tree = &instance->root;
-    Effect::Insert_Direction insert_direction = Effect::INSERT_AFTER;
-    if (relative_to == 0) {
-        insert_direction = Effect::INSERT_CHILD;
-    } else {
+    Effect::Insert_Direction insert_direction = Effect::INSERT_CHILD;
+    if (relative_to != 0) {
         relative_to_tree = instance->get_component_from_handle(relative_to);
+        if (relative_to_tree == nullptr) {
+            instance->error = "Cannot find target component in preset";
+            return 0;
+        }
         switch (direction) {
-            case AVS_COMPONENT_POSITION_BEFORE: {
+            case AVS_COMPONENT_POSITION_BEFORE:
+            case AVS_COMPONENT_POSITION_AFTER:
                 if (relative_to_tree == &instance->root) {
-                    instance->error =
-                        "Invalid direction 'BEFORE', cannot place before root"
-                        " component";
-                    delete component;
+                    instance->error = "Cannot insert before or after root component";
                     return 0;
                 }
-                insert_direction = Effect::INSERT_BEFORE;
+                insert_direction = direction == AVS_COMPONENT_POSITION_BEFORE
+                                       ? Effect::INSERT_BEFORE
+                                       : Effect::INSERT_AFTER;
                 break;
-            }
             case AVS_COMPONENT_POSITION_DONTCARE:
-                if (relative_to_tree == &instance->root) {
-                    insert_direction = Effect::INSERT_CHILD;
-                    break;
-                }
-                [[fallthrough]];
-            case AVS_COMPONENT_POSITION_AFTER: {
-                if (relative_to_tree == &instance->root) {
-                    instance->error =
-                        "Invalid direction 'AFTER', cannot place after root component";
-                    delete component;
-                    return 0;
-                }
-                insert_direction = Effect::INSERT_AFTER;
+                insert_direction = relative_to_tree == &instance->root
+                                       ? Effect::INSERT_CHILD
+                                       : Effect::INSERT_AFTER;
                 break;
-            }
-            case AVS_COMPONENT_POSITION_CHILD: {
+            case AVS_COMPONENT_POSITION_CHILD:
                 if (!relative_to_tree->can_have_child_components()) {
-                    instance->error =
-                        "Invalid direction 'CHILD', selected effect cannot have"
-                        " children";
-                    delete component;
+                    instance->error = "Selected effect cannot have children";
                     return 0;
                 }
                 insert_direction = Effect::INSERT_CHILD;
                 break;
-            }
+            default: instance->error = "Invalid insertion direction"; return 0;
         }
     }
-    if (instance->root.insert(component, relative_to_tree, insert_direction) == NULL) {
-        instance->error = "Insertion of new component failed";
-        delete component;
+    std::unique_ptr<Effect> component(component_factory(_effect, instance));
+    if (component == nullptr) {
+        instance->error = "Failed to find internal component class";
         return 0;
     }
-    return component->handle;
+    if (instance->root.insert(component.get(), relative_to_tree, insert_direction)
+        == nullptr) {
+        instance->error = "Insertion of new component failed";
+        return 0;
+    }
+    AVS_Component_Handle handle = component->handle;
+    component.release();
+    return handle;
 }
 
 AVS_EDITOR_API
@@ -264,6 +253,7 @@ bool avs_component_move(AVS_Handle avs,
         case AVS_COMPONENT_POSITION_DONTCARE:
         case AVS_COMPONENT_POSITION_AFTER: _direction = Effect::INSERT_AFTER; break;
         case AVS_COMPONENT_POSITION_CHILD: _direction = Effect::INSERT_CHILD; break;
+        default: instance->error = "Invalid move direction"; return false;
     }
     Effect* result = instance->root.move(_component, _relative_to, _direction);
     if (result == NULL) {

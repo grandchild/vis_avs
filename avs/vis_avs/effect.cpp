@@ -2,6 +2,7 @@
 
 #include "../platform.h"  // min/max
 
+#include <exception>
 #include <stdint.h>
 
 Effect::~Effect() {
@@ -53,6 +54,11 @@ void Effect::swap(Effect& other) {
 Effect* Effect::insert(Effect* to_insert,
                        Effect* relative_to,
                        Effect::Insert_Direction direction) {
+    if (to_insert == nullptr || relative_to == nullptr
+        || (direction != INSERT_BEFORE && direction != INSERT_AFTER
+            && direction != INSERT_CHILD)) {
+        return nullptr;
+    }
     if (!this->can_have_child_components()) {
         return nullptr;
     }
@@ -71,8 +77,7 @@ Effect* Effect::insert(Effect* to_insert,
                 case INSERT_AFTER: this->children.insert(++child, to_insert); break;
                 case INSERT_CHILD:
                     // Note: this one is not vector::insert(), but a recursive call
-                    (*child)->insert(to_insert, *child, direction);
-                    break;
+                    return (*child)->insert(to_insert, *child, direction);
             }
             return to_insert;
         }
@@ -106,30 +111,56 @@ Effect* Effect::lift(Effect* to_lift) {
     return lifted;
 }
 
+static Effect* find_parent(Effect* root, Effect* component) {
+    for (auto child : root->children) {
+        if (child == component) {
+            return root;
+        }
+        if (auto parent = find_parent(child, component)) {
+            return parent;
+        }
+    }
+    return nullptr;
+}
+
 Effect* Effect::move(Effect* to_move,
                      Effect* relative_to,
                      Effect::Insert_Direction direction,
                      bool insert_if_not_found) {
-    if (to_move->is_ancestor_of(relative_to)) {
-        log_err(
-            "Effect::move(): cannot move into itself, destination (%s) cannot be inside"
-            " item to-move (%s)",
-            relative_to->get_desc(),
-            to_move->get_desc());
+    if (to_move == nullptr || relative_to == nullptr || to_move == this
+        || to_move->is_ancestor_of(relative_to)) {
         return nullptr;
     }
-    Effect* lifted = this->lift(to_move);
-    if (lifted == nullptr) {
-        if (insert_if_not_found) {
-            log_warn("Effect::move(): effect not found in tree, but inserting anyway.");
-        } else {
-            return nullptr;
-        }
-    } else if (lifted != to_move) {
-        log_err("Effect::move(): lifted effect is not the one to move");
+    Effect* source_parent = find_parent(this, to_move);
+    if (source_parent == nullptr && !insert_if_not_found) {
         return nullptr;
     }
-    return this->insert(to_move, relative_to, direction);
+    Effect* target_parent = nullptr;
+    switch (direction) {
+        case INSERT_BEFORE:
+        case INSERT_AFTER: target_parent = find_parent(this, relative_to); break;
+        case INSERT_CHILD:
+            if (this->is_ancestor_of(relative_to)) {
+                target_parent = relative_to;
+            }
+            break;
+        default: return nullptr;
+    }
+    if (target_parent == nullptr || !target_parent->can_have_child_components()) {
+        return nullptr;
+    }
+    try {
+        target_parent->children.reserve(target_parent->children.size()
+                                        + (source_parent != target_parent));
+    } catch (const std::exception& error) {
+        log_err("Effect::move(): %s", error.what());
+        return nullptr;
+    }
+    if (source_parent != nullptr) {
+        auto& siblings = source_parent->children;
+        siblings.erase(std::find(siblings.begin(), siblings.end(), to_move));
+    }
+    return target_parent->insert(to_move, relative_to, direction);
 }
 
 void Effect::remove(Effect* to_remove) {
