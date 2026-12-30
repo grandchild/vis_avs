@@ -44,7 +44,6 @@ file(GLOB SRC_FILES_AVS_COMMON
 if(ARCH_64BIT)
     file(GLOB EXCLUDE_FOR_64BIT
         avs/vis_avs/e_texer2.cpp
-        avs/vis_avs/e_convolution.cpp
     )
     list(REMOVE_ITEM SRC_FILES_AVS_COMMON ${EXCLUDE_FOR_64BIT})
 endif()

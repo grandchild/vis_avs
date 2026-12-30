@@ -168,8 +168,8 @@ bool make_effect_lib() {
     MAKE_EFFECT_LIB_ENTRY(Multiplier);
     MAKE_EFFECT_LIB_ENTRY(VideoDelay);
     MAKE_EFFECT_LIB_ENTRY(MultiDelay);
-#ifndef __amd64__
     MAKE_EFFECT_LIB_ENTRY(Convolution);
+#ifndef __amd64__
     MAKE_EFFECT_LIB_ENTRY(Texer2);
 #endif
     MAKE_EFFECT_LIB_ENTRY(Normalise);

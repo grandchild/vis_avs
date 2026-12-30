@@ -4,7 +4,7 @@
 #include "effect_info.h"
 
 #include <cstdint>
-#include <mmintrin.h>
+#include <memory>
 
 #define CONVO_KERNEL_DIM       7
 #define CONVO_KERNEL_SIZE      CONVO_KERNEL_DIM* CONVO_KERNEL_DIM
@@ -82,8 +82,8 @@ struct Convolution_Info : public Effect_Info {
                on_wrap_or_absolute_change),
         P_BOOL(offsetof(Convolution_Config, two_pass),
                "Two Pass",
-               "Apply the filter a second time, rotated by 90deg, and add it to the"
-               " first pass",
+               "Apply the filter a second time, rotated by 90deg clockwise,"
+               " and add it to the first pass",
                update_kernel),
         P_IRANGE(offsetof(Convolution_Config, bias),
                  "Bias",
@@ -115,24 +115,23 @@ struct Convolution_Info : public Effect_Info {
     EFFECT_INFO_GETTERS;
 };
 
-typedef int (*draw_func)(void* framebuffer, void* fbout, void* m64f_array);
+struct Convolution_Kernel;
 
 class E_Convolution : public Configurable_Effect<Convolution_Info, Convolution_Config> {
    public:
     E_Convolution(AVS_Instance* avs);
-    virtual ~E_Convolution();
     virtual int render(char visdata[2][2][576],
                        int is_beat,
                        int* framebuffer,
                        int* fbout,
                        int w,
                        int h);
+    virtual void on_load();
     virtual void load_legacy(unsigned char* data, int len);
     virtual int save_legacy(unsigned char* data);
     virtual E_Convolution* clone() { return new E_Convolution(*this); }
 
-    void create_draw_func();
-    inline void delete_draw_func();
+    void on_update_kernel();
     void check_scale_not_zero();
     void check_mutually_exclusive_abs_wrap(bool wrap_changed_last = true);
     void autoscale();
@@ -140,14 +139,6 @@ class E_Convolution : public Configurable_Effect<Convolution_Info, Convolution_C
     void kernel_save();
     void kernel_load();
 
-    draw_func draw;
-
-    // abs(farray) packed into the four unsigned shorts that make up an m64
-    __m64 m64_farray[CONVO_KERNEL_SIZE];
-    __m64 m64_bias;
-    int width;
-    int height;
-    bool draw_created;
-    bool need_draw_update;
-    int code_length;
+   private:
+    std::shared_ptr<const Convolution_Kernel> kernel;
 };

@@ -83,8 +83,10 @@ the maintainer's normal author identity. Retain the actual committer identity.
 - Finish and describe the ALLCAPS commits on `dev`, then merge into `main`.
 - Review and integrate text-engine changes from `../vis_avs_llm/`.
 - Finish the Rust library wrapper.
-- Replace remaining effects' inline assembly with SIMD intrinsics.
+- Replace remaining effects' inline assembly with SIMD intrinsics. Convolution's
+  scalar/JIT rewrite still needs Winamp output comparisons, especially edge cases;
+  backend agreement on the existing smoke preset does not establish compatibility.
 - Make Linux audio reliable, then enable CLI preset + audio-file → video rendering.
-  Windows audio is currently a stub.
+  Windows audio work is parked; leave the unfinished WASAPI changes untouched.
 - Design and establish module-level unit/functional testing. No framework is
   established; its design remains undecided.
