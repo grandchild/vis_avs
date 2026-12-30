@@ -13,6 +13,8 @@
 
 #include <cstdio>
 
+#include <sys/stat.h>
+
 AVS_Instance::AVS_Instance(const char* base_path,
                            AVS_Audio_Source audio_source,
                            AVS_Beat_Source beat_source)
@@ -257,18 +259,35 @@ bool AVS_Instance::preset_load_legacy(const uint8_t* preset,
 }
 
 bool AVS_Instance::preset_save_file(const char* file_path, bool as_remix, bool indent) {
+    if (file_path == nullptr || file_path[0] == '\0') {
+        this->error = "Missing preset file path";
+        return false;
+    }
+    struct stat path_info;
+    if (stat(file_path, &path_info) == 0 && (path_info.st_mode & S_IFMT) == S_IFDIR) {
+        this->error = "Preset file path is a directory: ";
+        this->error += file_path;
+        return false;
+    }
+    std::string path = file_path;
+    const std::string extension = ".avs-preset";
+    if (path.size() < extension.size()
+        || path.compare(path.size() - extension.size(), extension.size(), extension)
+               != 0) {
+        path += extension;
+    }
     auto preset_str = this->preset_save(as_remix, indent);
     if (preset_str == nullptr) {
         return false;
     }
-    FILE* fp = fopen(file_path, "wb");
+    FILE* fp = fopen(path.c_str(), "wb");
     if (fp != nullptr) {
         fwrite(preset_str, 1, strlen(preset_str), fp);
         fclose(fp);
         return true;
     } else {
         this->error = "cannot open file for writing: ";
-        this->error += file_path;
+        this->error += path;
     }
     return false;
 }

@@ -340,8 +340,8 @@ bool avs_preset_set(AVS_Handle avs, const char* preset);
  * metadata appended to the history list for the new preset. If `indent` is `true`, the
  * JSON will be indented with 4 spaces in the file. Otherwise it will be a single line.
  *
- * If `file_path` does not end in ".avs" it will be appended. Setting `file_path` to a
- * directory is an error.
+ * If `file_path` does not end in ".avs-preset" it will be appended. Setting `file_path`
+ * to a directory is an error.
  *
  * Returns `true` on success or `false` if saving fails for some reason.
  */
