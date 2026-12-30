@@ -2,43 +2,10 @@
 
 #include "../3rdparty/md_fft.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
-
-// The `ring` member is supposed to be used as the pointer into the ring buffer, while
-// the `linear` member is supposed to be used as the pointer into the linear source or
-// destination buffer.
-struct Audio::RingIter {
-    RingIter(size_t length, size_t from, bool reverse = false)
-        : length((int64_t)length),
-          ring((int64_t)(from % length)),
-          linear(reverse ? length - 1 : 0),
-          reverse(reverse) {}
-    int64_t length;
-    int64_t ring;
-    size_t linear;
-    bool reverse;
-    RingIter& operator++() {
-        if (this->length == 0) {
-            return *this;
-        }
-        if (this->reverse) {
-            --this->ring;
-            while (this->ring < 0) {
-                this->ring += this->length;
-            }
-            --this->linear;
-        } else {
-            ++this->ring;
-            while (this->ring >= this->length) {
-                this->ring -= this->length;
-            }
-            ++this->linear;
-        }
-        return *this;
-    }
-};
 
 Audio::Audio(size_t ring_buffer_length)
     : lock(lock_init()),
@@ -64,68 +31,183 @@ Audio::~Audio() {
     delete this->fft;
 }
 
-void Audio::get(int64_t until_time_samples) {
-    size_t dest_back_offset = 0;
-    if (until_time_samples == 0) {
-        until_time_samples = this->latest_sample_time;
-    } else if (until_time_samples > this->latest_sample_time) {
-        auto silence_samples = until_time_samples - this->latest_sample_time;
-        dest_back_offset += silence_samples;
-        auto dest_silence_start = AUDIO_BUFFER_LEN - silence_samples;
-        memset(&this->osc.left[dest_silence_start], 0, silence_samples * sizeof(float));
-        memset(
-            &this->osc.right[dest_silence_start], 0, silence_samples * sizeof(float));
-        memset(
-            &this->spec.left[dest_silence_start], 0, silence_samples * sizeof(float));
-        memset(
-            &this->spec.right[dest_silence_start], 0, silence_samples * sizeof(float));
+void Audio::get() { this->get_at_sample_time(0, true); }
+
+void Audio::get(int64_t until_time_in_samples) {
+    this->get_at_sample_time(until_time_in_samples, false);
+}
+
+static uint64_t time_ms_to_samples(uint64_t time_in_ms, uint64_t samples_per_second) {
+    const uint64_t whole_seconds = time_in_ms / 1000;
+    const uint64_t remaining_ms = time_in_ms % 1000;
+    if (whole_seconds > (uint64_t)INT64_MAX / samples_per_second) {
+        return INT64_MAX;
     }
-    for (RingIter it(this->buffer.size() - dest_back_offset, this->write_head, true);
-         it.linear > dest_back_offset;
-         ++it) {
-        this->osc.left[it.linear - dest_back_offset] = this->buffer[it.ring].left;
-        this->osc.right[it.linear - dest_back_offset] = this->buffer[it.ring].right;
+    const uint64_t whole_samples = whole_seconds * samples_per_second;
+    const uint64_t fractional_samples =
+        (samples_per_second / 1000) * remaining_ms
+        + (samples_per_second % 1000) * remaining_ms / 1000;
+    if (fractional_samples > (uint64_t)INT64_MAX - whole_samples) {
+        return INT64_MAX;
     }
+    return whole_samples + fractional_samples;
+}
+
+void Audio::get_at_time_in_ms(int64_t time_in_ms) {
+    lock_lock(this->lock);
+    uint64_t until_time_in_samples = 0;
+    if (time_in_ms > 0 && this->samples_per_second != 0) {
+        until_time_in_samples = time_ms_to_samples((uint64_t)time_in_ms,
+                                                   (uint64_t)this->samples_per_second);
+    }
+    this->fill_audio_window((int64_t)until_time_in_samples);
+    lock_unlock(this->lock);
+
     this->fft->time_to_frequency_domain(this->osc.left, this->spec.left);
     this->fft->time_to_frequency_domain(this->osc.right, this->spec.right);
     this->osc.average_center();
     this->spec.average_center();
 }
 
+void Audio::get_at_sample_time(int64_t until_time_in_samples, bool use_latest) {
+    lock_lock(this->lock);
+    if (use_latest) {
+        until_time_in_samples = this->latest_sample_time;
+    }
+    this->fill_audio_window(until_time_in_samples);
+    lock_unlock(this->lock);
+
+    this->fft->time_to_frequency_domain(this->osc.left, this->spec.left);
+    this->fft->time_to_frequency_domain(this->osc.right, this->spec.right);
+    this->osc.average_center();
+    this->spec.average_center();
+}
+
+void Audio::fill_audio_window(int64_t until_time_in_samples) {
+    memset(this->osc.left, 0, sizeof(this->osc.left));
+    memset(this->osc.right, 0, sizeof(this->osc.right));
+    if (until_time_in_samples <= 0 || this->latest_sample_time <= 0
+        || this->buffer.empty()) {
+        return;
+    }
+    const uint64_t until = (uint64_t)until_time_in_samples;
+    const uint64_t latest = (uint64_t)this->latest_sample_time;
+    const uint64_t oldest =
+        latest > this->buffer.size() ? latest - this->buffer.size() : 0;
+    const uint64_t newest_ring = (this->write_head - 1) % this->buffer.size();
+    for (size_t i = 0; i < AUDIO_BUFFER_LEN; ++i) {
+        const uint64_t samples_before_end = AUDIO_BUFFER_LEN - i;
+        if (until < samples_before_end) {
+            continue;
+        }
+        const uint64_t sample_time = until - samples_before_end;
+        if (sample_time < oldest || sample_time >= latest) {
+            continue;
+        }
+        const uint64_t distance = latest - 1 - sample_time;
+        const size_t ring_index =
+            (newest_ring + this->buffer.size() - distance % this->buffer.size())
+            % this->buffer.size();
+        this->osc.left[i] = this->buffer[ring_index].left;
+        this->osc.right[i] = this->buffer[ring_index].right;
+    }
+}
+
 int32_t Audio::set(const float* audio_left,
                    const float* audio_right,
                    size_t audio_length,
                    size_t samples_per_second,
-                   int64_t end_time_samples) {
-    auto remaining = this->samples_remaining(end_time_samples);
-    if (audio_length != 0 && this->latest_sample_time < end_time_samples) {
-        if (audio_left == nullptr || audio_right == nullptr
-            || samples_per_second == 0) {
-            return -1;
-        }
-        size_t source_audio_offset = 0;
-        if (audio_length > this->buffer.capacity()) {
-            source_audio_offset = audio_length - this->buffer.capacity();
-        }
-        lock_lock(this->lock);
-        if (this->samples_per_second != samples_per_second) {
-            this->write_head = 0;
-            this->buffer.clear();
-            this->buffer.resize(this->buffer.capacity(), {0, 0});
-        }
-        this->samples_per_second = samples_per_second;
-        for (RingIter it(this->buffer.capacity(), this->write_head);
-             it.linear < (audio_length - source_audio_offset);
-             ++it, ++this->write_head) {
-            this->buffer[it.ring].left =
-                fminf(1.0, fmaxf(-1.0, audio_left[source_audio_offset + it.linear]));
-            this->buffer[it.ring].right =
-                fminf(1.0, fmaxf(-1.0, audio_right[source_audio_offset + it.linear]));
-        }
-        this->latest_sample_time = end_time_samples;
-        lock_unlock(this->lock);
+                   int64_t end_time_in_samples) {
+    if (end_time_in_samples < 0
+        || (audio_length != 0
+            && (audio_left == nullptr || audio_right == nullptr
+                || samples_per_second == 0))) {
+        return -1;
     }
-    return remaining;
+
+    lock_lock(this->lock);
+    if (this->buffer.empty()) {
+        lock_unlock(this->lock);
+        return -1;
+    }
+    if (audio_length != 0 && this->samples_per_second != samples_per_second) {
+        this->write_head = 0;
+        this->latest_sample_time = 0;
+        std::fill(this->buffer.begin(), this->buffer.end(), AudioFrame{0, 0});
+        this->samples_per_second = samples_per_second;
+    }
+    if (this->samples_per_second == 0) {
+        lock_unlock(this->lock);
+        return -1;
+    }
+
+    const uint64_t end = (uint64_t)end_time_in_samples;
+    const uint64_t length = audio_length;
+    const bool start_is_negative = length > end;
+    const uint64_t block_start = start_is_negative ? 0 : end - length;
+    const uint64_t valid_source_start = start_is_negative ? length - end : 0;
+    const int32_t available = this->available_before(block_start);
+
+    if (audio_length != 0) {
+        const uint64_t append_start =
+            std::max(block_start, (uint64_t)this->latest_sample_time);
+        if (append_start > (uint64_t)this->latest_sample_time) {
+            this->append_silence(append_start - this->latest_sample_time);
+        }
+        uint64_t append_count = end > append_start ? end - append_start : 0;
+        uint64_t audio_source = valid_source_start + append_start - block_start;
+        if (append_count > this->buffer.size()) {
+            const uint64_t skip = append_count - this->buffer.size();
+            audio_source += skip;
+            this->write_head += skip;
+            append_count = this->buffer.size();
+        }
+        for (uint64_t i = 0; i < append_count; ++i, ++this->write_head) {
+            const auto source_index = (size_t)(audio_source + i);
+            auto& destination = this->buffer[this->write_head % this->buffer.size()];
+            destination.left = fminf(1.0f, fmaxf(-1.0f, audio_left[source_index]));
+            destination.right = fminf(1.0f, fmaxf(-1.0f, audio_right[source_index]));
+        }
+        if (end > (uint64_t)this->latest_sample_time) {
+            this->latest_sample_time = end_time_in_samples;
+        }
+    }
+    lock_unlock(this->lock);
+
+    if (audio_length > this->buffer.size()) {
+        return INT32_MAX;
+    }
+    return available;
+}
+
+int32_t Audio::available_before(uint64_t start_time_in_samples) const {
+    const uint64_t latest = (uint64_t)this->latest_sample_time;
+    const bool underflow = start_time_in_samples > latest;
+    const uint64_t samples =
+        underflow
+            ? start_time_in_samples - latest
+            : std::min<uint64_t>(latest - start_time_in_samples, this->buffer.size());
+    const long double milliseconds =
+        (long double)samples * 1000.0L / (long double)this->samples_per_second;
+    if (underflow) {
+        const uint64_t gap_ms =
+            milliseconds >= INT32_MAX ? INT32_MAX : (uint64_t)milliseconds;
+        return gap_ms < 2 ? -2 : -(int32_t)gap_ms;
+    }
+    if (milliseconds >= INT32_MAX) {
+        return INT32_MAX - 1;
+    }
+    return (int32_t)milliseconds;
+}
+
+void Audio::append_silence(uint64_t num_samples) {
+    if (num_samples > this->buffer.size()) {
+        this->write_head += num_samples - this->buffer.size();
+        num_samples = this->buffer.size();
+    }
+    for (uint64_t i = 0; i < num_samples; ++i, ++this->write_head) {
+        this->buffer[this->write_head % this->buffer.size()] = AudioFrame{0, 0};
+    }
 }
 
 void Audio::to_legacy_visdata(char visdata[2][2][AUDIO_BUFFER_LEN]) {
@@ -143,23 +225,36 @@ void Audio::to_legacy_visdata(char visdata[2][2][AUDIO_BUFFER_LEN]) {
     }
 }
 
-int32_t Audio::samples_remaining(int64_t relative_to) const {
-    if (this->samples_per_second == 0) {
-        return -1;
-    }
-    return (int32_t)(relative_to - this->latest_sample_time);
-}
-
 void Audio::capture_handler(void* data,
                             AudioFrame* audio_data,
                             size_t samples_per_second,
                             uint32_t num_samples) {
     auto audio = (Audio*)data;
-    for (RingIter it(audio->buffer.capacity(), audio->write_head);
-         it.linear < num_samples;
-         ++it, ++audio->write_head) {
-        audio->buffer[it.ring] = audio_data[it.linear];
+    if (audio_data == nullptr || samples_per_second == 0 || audio->buffer.empty()) {
+        return;
     }
+    lock_lock(audio->lock);
+    if (audio->samples_per_second != samples_per_second) {
+        audio->write_head = 0;
+        audio->latest_sample_time = 0;
+        std::fill(audio->buffer.begin(), audio->buffer.end(), AudioFrame{0, 0});
+        audio->samples_per_second = samples_per_second;
+    }
+    const uint64_t max_samples = (uint64_t)INT64_MAX - audio->write_head;
+    const uint64_t samples_to_append = std::min<uint64_t>(num_samples, max_samples);
+    const uint64_t source_offset = samples_to_append > audio->buffer.size()
+                                       ? samples_to_append - audio->buffer.size()
+                                       : 0;
+    audio->write_head += source_offset;
+    for (uint64_t i = 0; i < samples_to_append - source_offset;
+         ++i, ++audio->write_head) {
+        auto sample = audio_data[source_offset + i];
+        auto& destination = audio->buffer[audio->write_head % audio->buffer.size()];
+        destination.left = fminf(1.0f, fmaxf(-1.0f, sample.left));
+        destination.right = fminf(1.0f, fmaxf(-1.0f, sample.right));
+    }
+    audio->latest_sample_time = (int64_t)audio->write_head;
+    lock_unlock(audio->lock);
 }
 
 void Audio::audio_in_start() {

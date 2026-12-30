@@ -64,7 +64,12 @@ bool AVS_Instance::render_frame(void* framebuffer,
             return false;
         }
     }
-    this->audio.get();
+    if (time_in_ms >= 0) {
+        this->audio.get_at_time_in_ms(this->current_time_in_ms
+                                      + this->time_mode_switch_offset);
+    } else {
+        this->audio.get();
+    }
     if (this->beat_source == AVS_BEAT_EXTERNAL) {
         this->audio.is_beat = is_beat;
     } else if (this->beat_source == AVS_BEAT_INTERNAL && is_beat) {
@@ -147,13 +152,17 @@ int32_t AVS_Instance::audio_set(const float* audio_left,
                                 const float* audio_right,
                                 size_t audio_length,
                                 size_t samples_per_second,
-                                int64_t end_time_samples) {
+                                int64_t end_time_in_samples) {
     if (this->audio_source == AVS_AUDIO_INTERNAL) {
         this->error = "audio_set() is not supported with AVS_AUDIO_INTERNAL";
         return -1;
     }
-    return this->audio.set(
-        audio_left, audio_right, audio_length, samples_per_second, end_time_samples);
+    int32_t result = this->audio.set(
+        audio_left, audio_right, audio_length, samples_per_second, end_time_in_samples);
+    if (result == -1) {
+        this->error = "Invalid audio data, sample rate, or end sample position";
+    }
+    return result;
 }
 
 int32_t AVS_Instance::audio_device_count() { return 1; }

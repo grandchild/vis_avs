@@ -31,7 +31,7 @@ class AVS_Instance {
                       const float* audio_right,
                       size_t audio_length,
                       size_t samples_per_second,
-                      int64_t end_time_ms);
+                      int64_t end_time_in_samples);
     int32_t audio_device_count();
     const char* const* audio_device_names();
     void audio_device_set(int32_t device);

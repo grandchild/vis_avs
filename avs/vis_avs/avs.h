@@ -176,7 +176,8 @@ AVS_Handle avs_init(const char* base_path,
  *       the point of view of a preset, the time is guaranteed to always advance between
  *       frames, so if the `time_in_ms` parameter does not change or goes backwards
  *       between frames, it will be ignored and the internal time will increase by
- *       two(!) milliseconds each frame (i.e. 500 fps).
+ *       two(!) milliseconds each frame (i.e. 500 fps). The `time_in_ms` will also
+ *       select the corresponding audio window, when set by `avs_audio_set()`.
  *
  *       There's really no need to worry about overflow, since a millisecond-resolution
  *       63-bit counter will last for more than 290 million years.
@@ -219,22 +220,28 @@ bool avs_render_frame(AVS_Handle avs,
  * `samples_per_second` and `avs_render_frame()`'s `time_in_ms` parameters match up.
  * They should roughly satisfy the following relation:
  *
- *   audio_length / samples_per_second = (time_in_ms - last_time_in_ms) * 1000
+ *   audio_length / samples_per_second = (time_in_ms - last_time_in_ms) / 1000
  *
- * Returns the number of milliseconds of audio available in the buffer right _before_
- * insertion. Note that you can inspect the state of the buffer by setting
+ * `end_time_in_samples` is the exclusive end of the audio data, measured in stereo
+ * sample frames. This is needed for syncing audio with video in video mode. Overflow
+ * is unlikely: Even with a 96k sample rate the maximum length of time is well over
+ * 3000 years.
+ *
+ * Returns the number of milliseconds of audio available from this block's start, right
+ * _before_ insertion. Note that you can inspect the state of the buffer by setting
  * `audio_length` to 0. `audio_left`, `audio_right` and `samples_per_second` are ignored
  * in that case.
  *
- * Returns INT32_MAX on overflow, and negative values ≤ -2 on underflow or -1 if `avs`
- * was initialized with `audio_source=AVS_AUDIO_INTERNAL`.
+ * Returns INT32_MAX if the block exceeds ring buffer capacity and negative values ≤ -2
+ * for a gap before the block or -1 for invalid input or if `avs` was initialized with
+ * `audio_source=AVS_AUDIO_INTERNAL`.
  */
 int32_t avs_audio_set(AVS_Handle avs,
                       const float* audio_left,
                       const float* audio_right,
                       size_t audio_length,
                       size_t samples_per_second,
-                      int64_t start_time_in_samples);
+                      int64_t end_time_in_samples);
 
 /**
  * Returns the number of audio input devices AVS has detected.

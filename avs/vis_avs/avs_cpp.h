@@ -226,13 +226,13 @@ class AVS {
                       const float* right,
                       size_t audio_length,
                       size_t samples_per_second,
-                      int64_t start_time_in_samples) const {
+                      int64_t end_time_in_samples) const {
         return avs_audio_set(this->handle,
                              left,
                              right,
                              audio_length,
                              samples_per_second,
-                             start_time_in_samples);
+                             end_time_in_samples);
     }
     bool load(const char* file_path) const {
         return avs_preset_load(this->handle, file_path);

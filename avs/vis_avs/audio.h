@@ -25,9 +25,6 @@ struct AudioChannels {
 };
 
 class Audio {
-   private:
-    struct RingIter;
-
    public:
     explicit Audio(size_t ring_buffer_length = 1024);
     ~Audio();
@@ -36,7 +33,9 @@ class Audio {
                 size_t audio_length,
                 size_t samples_per_second,
                 int64_t end_time_in_samples);
-    void get(int64_t until_time_samples = 0);
+    void get();
+    void get(int64_t until_time_in_samples);
+    void get_at_time_in_ms(int64_t time_in_ms);
     static void capture_handler(void* data,
                                 AudioFrame* audio,
                                 size_t samples_per_second,
@@ -50,14 +49,17 @@ class Audio {
     void to_legacy_visdata(char visdata[2][2][AUDIO_BUFFER_LEN]);
 
    private:
-    int32_t samples_remaining(int64_t relative_to) const;
+    void get_at_sample_time(int64_t until_time_in_samples, bool use_latest);
+    void fill_audio_window(int64_t until_time_in_samples);
+    int32_t available_before(uint64_t start_time_in_samples) const;
+    void append_silence(uint64_t num_samples);
 
     lock_t* lock = nullptr;
     AVS_Audio_Input* audio_in = nullptr;
     /** audio data ring buffer */
     std::vector<AudioFrame> buffer;
     /** index of the latest audio sample */
-    size_t write_head;
+    uint64_t write_head;
     int64_t latest_sample_time;
     size_t samples_per_second;
     FFT* fft;

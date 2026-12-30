@@ -124,7 +124,7 @@ impl Avs {
                 "audio_set: audio_data[0] and audio_data[1] must have the same length",
             ));
         }
-        let millis_audio_available_before = !unsafe {
+        let millis_audio_available_before = unsafe {
             avs_audio_set(
                 self.handle,
                 audio_data.0.as_ptr(),
@@ -138,7 +138,7 @@ impl Avs {
             i32::MAX => {
                 Err(AvsError::with_str("audio_set: Audio data too long for buffer"))
             }
-            -1 => Err(AvsError::with_str("audio_set: No external audio configured")),
+            -1 => Err(self.error("audio_set")),
             _ => Ok(millis_audio_available_before),
         }
     }
