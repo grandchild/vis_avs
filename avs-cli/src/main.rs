@@ -84,7 +84,9 @@ struct DebugArgs {
     /// available tasks:
     /// "effects": print all effects and their config fields;
     /// "convert": convert legacy preset to new JSON format;
-    /// "spec": save current avs preset JSON spec
+    /// "reverseconvert": convert JSON preset to legacy format;
+    /// "spec": save current avs preset JSON spec;
+    /// "load": load a preset and print its JSON
     #[argh(option)]
     task: String,
 }
@@ -137,10 +139,15 @@ fn main() -> Result<()> {
         Mode::Debug(debug_args) => match debug_args.task.as_str() {
             "effects" => print_effect_lib(avs),
             "convert" => convert_preset(avs, args.preset),
+            "reverseconvert" => reverse_convert_preset(avs, args.preset),
             "spec" => Ok(std::fs::write(
                 "avs-preset.v0-0.schema.json",
                 Avs::preset_format_schema()?,
             )?),
+            "load" => {
+                println!("{}", avs.preset_get(false, true)?);
+                Ok(())
+            }
             _ => Err(anyhow!("Unknown debug task: {}", debug_args.task)),
         },
     }
@@ -374,9 +381,33 @@ fn convert_preset(avs: Avs, filename: Option<String>) -> Result<()> {
                 bail!("convert: Extension is not .avs, cannot convert preset: {p}");
             }
             let new_name = p + "-preset";
-            println!("{:?}", avs.preset_save(Path::new(&new_name), false, true)?);
+            avs.preset_save(Path::new(&new_name), false, true)?;
+            println!("{new_name}");
             Ok(())
         }
         None => bail!("Preset filename must be provided for 'convert' task"),
+    }
+}
+
+fn reverse_convert_preset(avs: Avs, filename: Option<String>) -> Result<()> {
+    match filename {
+        Some(p) => {
+            if !p.ends_with(".avs-preset") {
+                bail!(
+                    "reverseconvert: Preset filename must end with '.avs-preset': {p}"
+                );
+            }
+            match p.strip_suffix("-preset") {
+                Some(new_name) => {
+                    avs.preset_save_legacy(Path::new(new_name))?;
+                    println!("{new_name}");
+                    Ok(())
+                }
+                None => bail!(
+                    "reverseconvert: Preset filename must end with '.avs-preset': {p}"
+                ),
+            }
+        }
+        None => bail!("Preset filename must be provided for 'reverseconvert' task"),
     }
 }
