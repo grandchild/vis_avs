@@ -4,6 +4,7 @@
 
 include!("../bindings/bindings.rs");
 
+use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::error::Error;
 use std::ffi::{CStr, CString};
@@ -18,9 +19,6 @@ use memmap2::MmapMut;
 
 mod c_enum;
 use c_enum::FromCEnum;
-
-mod tree;
-use tree::InsertOnlyTree;
 
 use avs_binding_macros::FromCEnum;
 
@@ -47,12 +45,12 @@ pub enum AvsBeatSource {
     External = AVS_BEAT_EXTERNAL,
 }
 
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct Avs {
     handle: AVS_Handle,
     pub pixel_format: AvsPixelFormat,
     pub effect_library: AvsEffectLibrary,
-    preset: InsertOnlyTree<AvsComponent>,
+    _not_sync: Cell<()>,
 }
 
 impl Avs {
@@ -74,14 +72,13 @@ impl Avs {
             return Err(Avs::default().error("init"));
         }
 
-        let effect_library = Avs::effect_library(handle)?;
         let mut avs = Avs {
             handle,
             pixel_format: AvsPixelFormat::Rgb0_8,
-            effect_library,
-            preset: InsertOnlyTree::new(),
+            effect_library: BTreeMap::new(),
+            _not_sync: Cell::new(()),
         };
-        avs.reload_component_tree()?;
+        avs.effect_library = Avs::effect_library(handle)?;
         Ok(avs)
     }
 
@@ -218,7 +215,6 @@ impl Avs {
         if !unsafe { avs_preset_load(self.handle, file_path_cstr.as_ptr()) } {
             return Err(self.error("preset_load"));
         }
-        self.reload_component_tree()?;
         Ok(())
     }
 
@@ -228,7 +224,6 @@ impl Avs {
         if !unsafe { avs_preset_set(self.handle, preset_cstr.as_ptr()) } {
             return Err(self.error("preset_set"));
         }
-        self.reload_component_tree()?;
         Ok(())
     }
 
@@ -265,7 +260,6 @@ impl Avs {
         {
             return Err(self.error("preset_set_legacy"));
         }
-        self.reload_component_tree()?;
         Ok(())
     }
 
@@ -326,8 +320,6 @@ impl Drop for Avs {
         unsafe { avs_free(self.handle) }
     }
 }
-
-unsafe impl Send for Avs {}
 
 pub struct AvsFramebuffer<'a> {
     pub data: &'a mut AvsBufferData<'a>,
@@ -404,7 +396,7 @@ pub enum AvsParameterType {
     ColorArray = AVS_PARAM_COLOR_ARRAY,
 }
 
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct AvsEffect {
     pub handle: AVS_Effect_Handle,
     pub group: String,
@@ -417,7 +409,7 @@ pub struct AvsEffect {
 
 type AvsEffectLibrary = BTreeMap<AVS_Effect_Handle, AvsEffect>;
 
-#[derive(Clone, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct AvsParameter {
     pub handle: AVS_Parameter_Handle,
     pub r#type: AvsParameterType,
@@ -625,7 +617,7 @@ pub enum AvsComponentPosition {
     Child = AVS_COMPONENT_POSITION_CHILD,
 }
 
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct AvsComponent {
     pub(crate) handle: AVS_Component_Handle,
     pub(crate) effect: AVS_Effect_Handle,
@@ -640,11 +632,19 @@ impl PartialEq for AvsComponent {
     }
 }
 
-#[derive(Default)]
+#[derive(Debug, PartialEq)]
+pub struct AvsComponentCreated {
+    pub component: AvsComponent,
+    pub parent: AvsComponent,
+    pub position: u32,
+}
+
+#[derive(Debug, Default)]
 pub struct AvsComponentConfig {
     cached_parameters: BTreeMap<String, AvsConfigParameter>,
 }
 
+#[derive(Debug)]
 pub struct AvsConfigParameter {
     avs: AVS_Handle,
     component: AVS_Component_Handle,
@@ -700,29 +700,37 @@ pub enum AvsConfigValue {
 }
 
 impl Avs {
-    pub fn root(&self) -> &AvsComponent {
-        self.preset.root()
-    }
-
-    pub fn root_mut(&mut self) -> &mut AvsComponent {
-        self.preset.root_mut()
-    }
-
-    fn reload_component_tree(&mut self) -> Result<(), AvsError> {
+    pub fn root(&self) -> Result<AvsComponent, AvsError> {
         let root_handle = unsafe { avs_component_root(self.handle) };
         if root_handle == 0 {
             return Err(self.error("component_root"));
         }
-        self.preset.clear();
-        self.make_component_tree(None, self.component_from_handle(root_handle)?)?;
-        Ok(())
+        self.component_from_handle(root_handle)
+    }
+
+    pub fn component_children(
+        &self,
+        component: &AvsComponent,
+    ) -> Result<Vec<AvsComponent>, AvsError> {
+        let mut length_out = 0usize;
+        let child_handles = unsafe {
+            avs_component_children(self.handle, component.handle, &mut length_out)
+        };
+        if length_out == 0 {
+            return Ok(Vec::new());
+        }
+        if child_handles.is_null() {
+            return Err(self.error("component_children"));
+        }
+        let handles_slice = unsafe { slice::from_raw_parts(child_handles, length_out) };
+        handles_slice.iter().map(|&handle| self.component_from_handle(handle)).collect()
     }
 
     fn component_from_handle(
         &self,
         handle: AVS_Component_Handle,
     ) -> Result<AvsComponent, AvsError> {
-        let effect = self.component_effect(handle)?;
+        let effect = self.component_effect_from_handle(handle)?;
         let properties = self.component_properties_get(handle)?;
         Ok(AvsComponent {
             handle,
@@ -733,7 +741,7 @@ impl Avs {
         })
     }
 
-    fn component_effect(
+    fn component_effect_from_handle(
         &self,
         handle: AVS_Component_Handle,
     ) -> Result<&AvsEffect, AvsError> {
@@ -744,6 +752,18 @@ impl Avs {
         self.effect_from_handle(effect_handle).ok_or(AvsError::with_string(format!(
             "component_effect: Effect not found for handle {handle}"
         )))
+    }
+
+    pub fn component_effect(
+        &self,
+        component: &AvsComponent,
+    ) -> Result<&AvsEffect, AvsError> {
+        self.effect_from_handle(component.effect).ok_or_else(|| {
+            AvsError::with_string(format!(
+                "component_effect: Effect not found for handle {}",
+                component.handle
+            ))
+        })
     }
 
     fn component_properties_get(
@@ -760,31 +780,6 @@ impl Avs {
         Ok(out_struct)
     }
 
-    fn make_component_tree(
-        &mut self,
-        parent: Option<usize>,
-        component: AvsComponent,
-    ) -> Result<(), AvsError> {
-        let mut length_out = 0usize;
-        let child_handles = unsafe {
-            avs_component_children(self.handle, component.handle, &mut length_out)
-        };
-        let id = self.preset.insert(parent, component);
-        if length_out == 0 {
-            return Ok(());
-        }
-        if child_handles.is_null() {
-            return Err(self.error("make_component_tree"));
-        }
-        let handles_slice =
-            unsafe { slice::from_raw_parts(child_handles, length_out as usize) };
-        for child_handle in handles_slice {
-            // println!("child_handle: 0x{:08x}", *child_handle);
-            self.make_component_tree(id, self.component_from_handle(*child_handle)?)?;
-        }
-        Ok(())
-    }
-
     pub fn component_name(&self, component: &AvsComponent) -> String {
         self.effect_library
             .get(&component.effect)
@@ -792,31 +787,12 @@ impl Avs {
             .unwrap_or("?".to_string())
     }
 
-    pub fn print_component_tree(&self) -> Vec<String> {
-        self.preset
-            .iter()
-            .map(|(depth, c)| {
-                let name = if c.enabled {
-                    self.component_name(c)
-                } else {
-                    format!("\x1b[90m{}\x1b[0m", self.component_name(c))
-                };
-                let comment = if c.comment.is_empty() {
-                    "".to_string()
-                } else {
-                    format!(" ({})", c.comment)
-                };
-                format!("{}{name}{comment}", "  ".repeat(depth))
-            })
-            .collect()
-    }
-
     pub fn component_create(
         &mut self,
         effect_handle: AVS_Effect_Handle,
         relative_to: &AvsComponent,
         direction: AvsComponentPosition,
-    ) -> Result<(), AvsError> {
+    ) -> Result<AvsComponentCreated, AvsError> {
         let change = unsafe {
             avs_component_create(
                 self.handle,
@@ -828,8 +804,11 @@ impl Avs {
         if !change.success {
             return Err(self.error("component_create"));
         }
-        self.reload_component_tree()?;
-        Ok(())
+        Ok(AvsComponentCreated {
+            component: self.component_from_handle(change.component)?,
+            parent: self.component_from_handle(change.location.parent)?,
+            position: change.location.position,
+        })
     }
 
     pub fn create(
@@ -837,7 +816,7 @@ impl Avs {
         effect_name: &str,
         relative_to: &AvsComponent,
         direction: AvsComponentPosition,
-    ) -> Result<(), AvsError> {
+    ) -> Result<AvsComponentCreated, AvsError> {
         match self.effect_from_name(effect_name) {
             Some(effect) => {
                 self.component_create(effect.handle, relative_to, direction)

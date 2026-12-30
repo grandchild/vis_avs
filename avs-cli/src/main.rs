@@ -229,13 +229,8 @@ fn run_minifb_backend(
                 for event in events {
                     if event.mask.contains(inotify::EventMask::MODIFY) {
                         println!("{} modified, reloading", preset.to_string_lossy());
-                        match avs.preset_load(preset) {
-                            Ok(_) => {
-                                for line in avs.print_component_tree() {
-                                    println!("{line}");
-                                }
-                            }
-                            Err(err) => eprintln!("{err}"),
+                        if let Err(err) = avs.preset_load(preset) {
+                            eprintln!("{err}");
                         }
                     }
                 }
@@ -303,7 +298,7 @@ fn render_image(
     let mut avs_buffer_data = AvsBufferData::Vec(&mut framebuffer);
     let mut avs_framebuffer =
         AvsFramebuffer { data: &mut avs_buffer_data, width, height };
-    let mut warmup_frames: i64 = avs.root().config["Warmup Frames"].get_value()?;
+    let mut warmup_frames: i64 = avs.root()?.config["Warmup Frames"].get_value()?;
     if warmup_frames < 0 {
         warmup_frames = 100;
     }
