@@ -19,7 +19,6 @@ index from the baked map.
 
 #include <algorithm>  // std::sort & std::reverse for map colors
 #include <cstdio>
-#include <time.h>
 
 #define GET_INT() \
     (data[pos] | (data[pos + 1] << 8) | (data[pos + 2] << 16) | (data[pos + 3] << 24))
@@ -191,7 +190,7 @@ std::vector<uint64_t>& E_ColorMap::animate_map_frame(int is_beat) {
             if (this->any_maps_enabled()) {
                 do {
                     if (this->config.map_cycle_mode == COLORMAP_MAP_CYCLE_BEAT_RANDOM) {
-                        this->config.next_map = rand() % COLORMAP_NUM_MAPS;
+                        this->config.next_map = rand_int() % COLORMAP_NUM_MAPS;
                     } else {
                         this->config.next_map =
                             (this->config.next_map + 1) % COLORMAP_NUM_MAPS;
@@ -811,8 +810,5 @@ int E_ColorMap::save_legacy(unsigned char* data) {
 }
 
 Effect_Info* create_ColorMap_Info() { return new ColorMap_Info(); }
-Effect* create_ColorMap(AVS_Instance* avs) {
-    srand(time(NULL));
-    return new E_ColorMap(avs);
-}
+Effect* create_ColorMap(AVS_Instance* avs) { return new E_ColorMap(avs); }
 void set_ColorMap_desc(char* desc) { E_ColorMap::set_desc(desc); }

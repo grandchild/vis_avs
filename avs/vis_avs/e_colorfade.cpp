@@ -202,15 +202,15 @@ int E_Colorfade::smp_begin(int max_threads,
         this->cur_max = this->config.fader_max;
         this->cur_3rd_gray = this->config.fader_3rd_gray;
     } else if (is_beat && this->config.on_beat_random) {
-        this->cur_2nd = (rand() % 32) - 6;
-        this->cur_max = (rand() % 64) - 32;
+        this->cur_2nd = (rand_int() % 32) - 6;
+        this->cur_max = (rand_int() % 64) - 32;
         if (this->cur_max < 0 && this->cur_max > -16) {
             this->cur_max = -32;
         }
         if (this->cur_max >= 0 && this->cur_max < 16) {
             this->cur_max = 32;
         }
-        this->cur_3rd_gray = (rand() % 32) - 6;
+        this->cur_3rd_gray = (rand_int() % 32) - 6;
     } else if (is_beat) {
         this->cur_2nd = this->config.on_beat_2nd;
         this->cur_max = this->config.on_beat_max;

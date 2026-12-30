@@ -91,7 +91,7 @@ int E_Scatter::render(char[2][2][576],
     }
     l = w * (h - 8);
     while (l-- > 0) {
-        *fbout++ = framebuffer[fudgetable[rand() & 511]];
+        *fbout++ = framebuffer[fudgetable[rand_int() & 511]];
         framebuffer++;
     }
     l = w * 4;

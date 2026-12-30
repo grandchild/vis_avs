@@ -1,0 +1,25 @@
+--- a/WDL-EEL2/eel2/nseel-cfunc.c
++++ b/WDL-EEL2/eel2/nseel-cfunc.c
+@@ -28,6 +28,10 @@
+ #include <math.h>
+ #include <stdio.h>
+ 
++/* AVS deterministic mode routes EEL rand() through the engine-managed RNG. */
++extern int rand_seed_is_set(void);
++extern int rand_int(void);
++
+ 
+ 
+ // these are used by our assembly code
+@@ -107,6 +111,11 @@
+ {
+   EEL_F x=floor(f);
+   if (x < 1.0) x=1.0;
++
++  if (rand_seed_is_set())
++  {
++    return (EEL_F)(rand_int()%(int)x);
++  }
+  
+ #ifdef NSEEL_EEL1_COMPAT_MODE 
+   return (EEL_F)(genrand_int32()%(int)x);

@@ -16,6 +16,57 @@ int max(int a, int b) { return a < b ? b : a; }
 unsigned int umin(unsigned int a, unsigned int b) { return a > b ? b : a; }
 unsigned int umax(unsigned int a, unsigned int b) { return a < b ? b : a; }
 
+static uint32_t g_msvcrt_rand_state = 0x4141f00dU;
+static bool g_rand_seed_set = false;
+static FILE* g_rand_trace_file = NULL;
+static uint64_t g_rand_trace_index = 0;
+
+static void rand_trace_init_if_needed(void) {
+    static bool initialized = false;
+    if (initialized) {
+        return;
+    }
+    initialized = true;
+    const char* path = getenv("AVS_RAND_TRACE");
+    if (path != NULL && path[0] != '\0') {
+        g_rand_trace_file = fopen(path, "w");
+    }
+}
+
+void rand_seed(uint32_t seed) {
+    rand_trace_init_if_needed();
+    g_msvcrt_rand_state = seed;
+    g_rand_seed_set = true;
+    if (g_rand_trace_file != NULL) {
+        fprintf(g_rand_trace_file, "seed %u\n", seed);
+        fflush(g_rand_trace_file);
+    }
+}
+int rand_seed_is_set(void) {
+    rand_trace_init_if_needed();
+    return g_rand_seed_set;
+}
+int rand_int(void) {
+    rand_trace_init_if_needed();
+    int value;
+    if (!g_rand_seed_set) {
+        value = rand();
+    } else {
+        g_msvcrt_rand_state = g_msvcrt_rand_state * 214013u + 2531011u;
+        value = (int)((g_msvcrt_rand_state >> 16) & 0x7fffu);
+    }
+    if (g_rand_trace_file != NULL) {
+        fprintf(g_rand_trace_file,
+                "%" PRIu64 " value=%d state=%u seeded=%d\n",
+                g_rand_trace_index++,
+                value,
+                g_msvcrt_rand_state,
+                g_rand_seed_set ? 1 : 0);
+        fflush(g_rand_trace_file);
+    }
+    return value;
+}
+
 static FILE* log_file;
 static bool log_no_stderr;
 

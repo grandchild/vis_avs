@@ -50,9 +50,9 @@ E_Grain::E_Grain(AVS_Instance* avs)
     : Configurable_Effect(avs), old_x(0), old_y(0), depth_buffer(NULL) {
     unsigned int x;
     for (x = 0; x < sizeof(this->randtab); x++) {
-        this->randtab[x] = rand() & 255;
+        this->randtab[x] = rand_int() & 255;
     }
-    this->randtab_pos = rand() % sizeof(this->randtab);
+    this->randtab_pos = rand_int() % sizeof(this->randtab);
 }
 E_Grain::~E_Grain() { free(this->depth_buffer); }
 
@@ -60,7 +60,7 @@ unsigned char inline E_Grain::fastrandbyte(void) {
     unsigned char r = this->randtab[this->randtab_pos];
     this->randtab_pos++;
     if (!(this->randtab_pos & 15)) {
-        this->randtab_pos += rand() % 73;
+        this->randtab_pos += rand_int() % 73;
     }
     if (this->randtab_pos >= 491) {
         this->randtab_pos -= 491;
@@ -78,8 +78,8 @@ void E_Grain::reinit(int w, int h) {
     if (p) {
         for (y = 0; y < h; y++) {
             for (x = 0; x < w; x++) {
-                *p++ = (rand() % 255);
-                *p++ = (rand() % 100);
+                *p++ = (rand_int() % 255);
+                *p++ = (rand_int() % 100);
             }
         }
     }
@@ -103,7 +103,7 @@ int E_Grain::render(char[2][2][576],
         this->old_x = w;
         this->old_y = h;
     }
-    this->randtab_pos += rand() % 300;
+    this->randtab_pos += rand_int() % 300;
     if (this->randtab_pos >= 491) {
         this->randtab_pos -= 491;
     }

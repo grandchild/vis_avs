@@ -35,13 +35,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "../util.h"
 
-#include <time.h>
-
 constexpr Parameter ChannelShift_Info::parameters[];
 
-E_ChannelShift::E_ChannelShift(AVS_Instance* avs) : Configurable_Effect(avs) {
-    srand(time(0));
-}
+E_ChannelShift::E_ChannelShift(AVS_Instance* avs) : Configurable_Effect(avs) {}
 
 E_ChannelShift::~E_ChannelShift() {}
 
@@ -188,7 +184,7 @@ int E_ChannelShift::render(char[2][2][576],
     }
 
     if (is_beat && this->config.on_beat_random) {
-        this->config.mode = rand() % 6;
+        this->config.mode = rand_int() % 6;
     }
 
     int l = w * h;

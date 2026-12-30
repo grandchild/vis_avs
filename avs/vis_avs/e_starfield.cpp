@@ -98,18 +98,18 @@ void E_Starfield::initialize_stars() {
         this->abs_stars = 4095;
     }
     for (int i = 0; i < this->abs_stars; i++) {
-        this->stars[i].x = (rand() % this->width) - this->x_off;
-        this->stars[i].y = (rand() % this->height) - this->y_off;
-        this->stars[i].z = (float)(rand() % 255);
-        this->stars[i].speed = (float)(rand() % 9 + 1) / 10;
+        this->stars[i].x = (rand_int() % this->width) - this->x_off;
+        this->stars[i].y = (rand_int() % this->height) - this->y_off;
+        this->stars[i].z = (float)(rand_int() % 255);
+        this->stars[i].speed = (float)(rand_int() % 9 + 1) / 10;
     }
 }
 
 void E_Starfield::set_cur_speed() { this->current_speed = this->config.speed; }
 
 void E_Starfield::create_star(int i) {
-    this->stars[i].x = (rand() % this->width) - this->x_off;
-    this->stars[i].y = (rand() % this->height) - this->y_off;
+    this->stars[i].x = (rand_int() % this->width) - this->x_off;
+    this->stars[i].y = (rand_int() % this->height) - this->y_off;
     this->stars[i].z = (float)this->z_off;
 }
 

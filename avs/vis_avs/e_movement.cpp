@@ -156,7 +156,7 @@ void E_Movement::regenerate_transform_table(int effect,
 
     if (effect == 0) {  // slight fuzzify
         while (x--) {
-            int r = (p++) + (rand() % 3) - 1 + ((rand() % 3) - 1) * w;
+            int r = (p++) + (rand_int() % 3) - 1 + ((rand_int() % 3) - 1) * w;
             *trans++ = min(w * h - 1, max(r, 0));
         }
     } else if (effect == 1) {  // shift rotate left

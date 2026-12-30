@@ -63,10 +63,10 @@ void E_WaterBump::SineBlob(int x, int y, int radius, int height, int page) {
     double length = (1024.0 / (float)radius) * (1024.0 / (float)radius);
 
     if (x < 0) {
-        x = 1 + radius + rand() % (this->buffer_w - 2 * radius - 1);
+        x = 1 + radius + rand_int() % (this->buffer_w - 2 * radius - 1);
     }
     if (y < 0) {
-        y = 1 + radius + rand() % (this->buffer_h - 2 * radius - 1);
+        y = 1 + radius + rand_int() % (this->buffer_h - 2 * radius - 1);
     }
 
     radsquare = (radius * radius);

@@ -80,8 +80,8 @@ int E_MovingParticle::render(char[2][2][576],
     int32_t ss = min(h / 2, (w * 3) / 8);
 
     if (is_beat) {
-        c[0] = ((rand() % 33) - 16) / 48.0f;
-        c[1] = ((rand() % 33) - 16) / 48.0f;
+        c[0] = ((rand_int() % 33) - 16) / 48.0f;
+        c[1] = ((rand_int() % 33) - 16) / 48.0f;
     }
 
     v[0] -= 0.004 * (p[0] - c[0]);

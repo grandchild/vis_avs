@@ -60,7 +60,6 @@ Transition::~Transition() {
 
 uint32_t Transition::init_thread_func(void* p) {
     auto transition = (Transition*)p;
-    srand(timer_us());
     if (transition->config.preinit_low_priority) {
         thread_decrease_priority(thread_current());
     }
@@ -231,7 +230,7 @@ int Transition::render(char visdata[2][2][576],
         if (this->transition_enabled_for(this->switch_type)) {
             this->current_effect = this->config.effect;
             if (this->current_effect == TRANSITION_RANDOM) {
-                this->current_effect = (rand() % TRANSITION_NUM_EFFECTS) + 1;
+                this->current_effect = (rand_int() % TRANSITION_NUM_EFFECTS) + 1;
             }
             this->current_keep_rendering_old_preset =
                 this->config.keep_rendering_old_preset;
@@ -379,7 +378,7 @@ int Transition::render(char visdata[2][2][576],
                 int r = 0;
                 if ((this->mask & 0x1ff) != 0x1ff) {
                     do {
-                        r = rand() % 9;
+                        r = rand_int() % 9;
                     } while ((1 << r) & this->mask);
                 }
                 this->mask |= (1 << r) | (1 << (10 + n / 28));

@@ -110,7 +110,7 @@ void E_Mirror::on_random_change() {
  */
 void E_Mirror::random_mode() {
     // Pick a random number once in the beginning & use different parts of it.
-    auto random = rand();
+    auto random = rand_int();
     if (this->config.top_to_bottom && this->config.bottom_to_top) {
         auto vertical = random % 3;
         this->target_top_to_bottom = (vertical == 2) ? BLEND_DIVISOR_MAX : 0;
