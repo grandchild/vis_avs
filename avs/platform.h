@@ -55,7 +55,6 @@ unsigned int umin(unsigned int a, unsigned int b);
 unsigned int umax(unsigned int a, unsigned int b);
 
 /* Engine-managed pseudorandom generator used for deterministic AVS rendering. */
-void rand_seed(uint32_t seed);
 int rand_seed_is_set(void);
 int rand_int(void);
 

@@ -23,6 +23,9 @@ struct AvsArgs {
     /// only render a single frame
     #[argh(switch)]
     single_frame: bool,
+    /// reset AVS randomness to a known seed for reproducible output
+    #[argh(option)]
+    random_seed: Option<u32>,
     #[argh(subcommand)]
     mode: Mode,
 }
@@ -88,6 +91,9 @@ struct DebugArgs {
 
 fn main() -> Result<()> {
     let args: AvsArgs = argh::from_env();
+    if let Some(seed) = args.random_seed {
+        std::env::set_var("AVS_RAND_SEED", seed.to_string());
+    }
     let mut avs =
         Avs::new(None, AvsAudioSource::Internal, AvsBeatSource::External, None)?;
     let preset = match &args.preset {
