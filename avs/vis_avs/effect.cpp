@@ -91,7 +91,7 @@ Effect* Effect::insert(Effect* to_insert,
 
 Effect* Effect::lift(Effect* to_lift) {
     if (to_lift == this) {
-        return this;
+        return nullptr;
     }
     Effect* lifted = NULL;
     for (auto child = this->children.begin(); child != this->children.end();) {
