@@ -5,47 +5,67 @@
 
 #include "../platform.h"
 
-#include <math.h>
-#include <signal.h>
-#include <stdio.h>
+#include <algorithm>
+#include <cstring>
 
 #include <pipewire/pipewire.h>
 #include <spa/param/audio/format-utils.h>
 
+static void capture_buffer(LibPipewire* pw, const spa_buffer* buffer) {
+    if (pw->format.info.raw.rate == 0 || buffer == nullptr || buffer->n_datas != 1
+        || buffer->datas == nullptr) {
+        return;
+    }
+    const auto& plane = buffer->datas[0];
+    if (plane.chunk == nullptr || plane.maxsize == 0) {
+        return;
+    }
+    const auto& chunk = *plane.chunk;
+    if (chunk.flags & SPA_CHUNK_FLAG_CORRUPTED) {
+        return;
+    }
+    const bool silent = (chunk.flags & SPA_CHUNK_FLAG_EMPTY) != 0;
+    if (!silent && plane.data == nullptr) {
+        return;
+    }
+    const uint32_t stride = chunk.stride == 0 ? sizeof(AudioFrame) : chunk.stride;
+    if (chunk.stride < 0 || stride < sizeof(AudioFrame)) {
+        return;
+    }
+    const uint32_t num_frames = std::min(chunk.size, plane.maxsize) / stride;
+    uint32_t offset = chunk.offset % plane.maxsize;
+    AudioFrame frames[256] = {};
+    for (uint32_t start = 0; start < num_frames;) {
+        const uint32_t count = std::min<uint32_t>(num_frames - start, 256);
+        if (!silent) {
+            for (uint32_t i = 0; i < count; ++i) {
+                const size_t first =
+                    std::min<size_t>(sizeof(AudioFrame), plane.maxsize - offset);
+                memcpy(&frames[i], (const uint8_t*)plane.data + offset, first);
+                if (first < sizeof(AudioFrame)) {
+                    memcpy((uint8_t*)&frames[i] + first,
+                           plane.data,
+                           sizeof(AudioFrame) - first);
+                }
+                offset = ((uint64_t)offset + stride) % plane.maxsize;
+            }
+        }
+        pw->user_callback(pw->user_data, frames, pw->format.info.raw.rate, count);
+        start += count;
+    }
+}
+
 static void on_process(void* data) {
     auto pw = (LibPipewire*)data;
-    struct pw_buffer* b;
-    struct spa_buffer* buf;
-    float *samples, max;
-    uint32_t c, n, n_channels, n_samples, peak;
-
     if (pw->stream == nullptr) {
         return;
     }
-
-    if ((b = pw->stream_dequeue_buffer(pw->stream)) == NULL) {
+    auto buffer = pw->stream_dequeue_buffer(pw->stream);
+    if (buffer == nullptr) {
         return;
     }
-
-    buf = b->buffer;
-    if ((samples = (float*)buf->datas[0].data) == NULL) {
-        return;
-    }
-
-    n_channels = pw->format.info.raw.channels;
-    n_samples = buf->datas[0].chunk->size / sizeof(float);
-
-    pw->user_callback(
-        pw->user_data, (AudioFrame*)samples, pw->format.info.raw.rate, n_samples);
-
-    // for (c = 0; c < pw->format.info.raw.channels; c++) {
-    //     max = 0.0f;
-    //     for (n = c; n < n_samples; n += n_channels) {
-    //         max = fmaxf(max, fabsf(samples[n]));
-    //     }
-    // }
-
-    pw->stream_queue_buffer(pw->stream, b);
+    capture_buffer(pw, buffer->buffer);
+    pw->stream_queue_buffer(pw->stream, buffer);
 }
 
 static void on_stream_param_changed(void* data,
@@ -53,28 +73,32 @@ static void on_stream_param_changed(void* data,
                                     const struct spa_pod* param) {
     auto pw = (LibPipewire*)data;
 
-    if (param == nullptr || id != SPA_PARAM_Format) {
+    if (id != SPA_PARAM_Format) {
         return;
     }
-
-    if (spa_format_parse(param, &pw->format.media_type, &pw->format.media_subtype)
-        < 0) {
+    pw->format = {};
+    spa_audio_info format = {};
+    if (param == nullptr
+        || spa_format_parse(param, &format.media_type, &format.media_subtype) < 0
+        || format.media_type != SPA_MEDIA_TYPE_audio
+        || format.media_subtype != SPA_MEDIA_SUBTYPE_raw
+        || spa_format_audio_raw_parse(param, &format.info.raw) < 0
+        || format.info.raw.format != SPA_AUDIO_FORMAT_F32
+        || format.info.raw.channels != 2 || format.info.raw.rate == 0
+        || format.info.raw.position[0] != SPA_AUDIO_CHANNEL_FL
+        || format.info.raw.position[1] != SPA_AUDIO_CHANNEL_FR) {
         return;
     }
-
-    if (pw->format.media_type != SPA_MEDIA_TYPE_audio
-        || pw->format.media_subtype != SPA_MEDIA_SUBTYPE_raw) {
-        return;
-    }
-
-    spa_format_audio_raw_parse(param, &pw->format.info.raw);
+    pw->format = format;
 }
 
-static const struct pw_stream_events stream_events = {
-    PW_VERSION_STREAM_EVENTS,
-    .param_changed = on_stream_param_changed,
-    .process = on_process,
-};
+static const pw_stream_events stream_events = []() {
+    pw_stream_events events = {};
+    events.version = PW_VERSION_STREAM_EVENTS;
+    events.param_changed = on_stream_param_changed;
+    events.process = on_process;
+    return events;
+}();
 
 AVS_Audio_Input* audio_in_start(avs_audio_input_handler callback, void* data) {
     auto pw = new LibPipewire(callback, data);
@@ -118,19 +142,18 @@ AVS_Audio_Input* audio_in_start(avs_audio_input_handler callback, void* data) {
         return nullptr;
     }
 
-    /* Make one parameter with the supported formats. The SPA_PARAM_EnumFormat
-     * id means that this is a format enumeration (of 1 value).
-     * We leave the channels and rate empty to accept the native graph
-     * rate and channels. */
-    auto info = SPA_AUDIO_INFO_RAW_INIT(.format = SPA_AUDIO_FORMAT_F32);
+    spa_audio_info_raw info = {};
+    info.format = SPA_AUDIO_FORMAT_F32;
+    info.channels = 2;
+    info.position[0] = SPA_AUDIO_CHANNEL_FL;
+    info.position[1] = SPA_AUDIO_CHANNEL_FR;
     params[0] = spa_format_audio_raw_build(&builder, SPA_PARAM_EnumFormat, &info);
 
     pw->stream_connect(
         pw->stream,
         PW_DIRECTION_INPUT,
         PW_ID_ANY,
-        (pw_stream_flags)(PW_STREAM_FLAG_AUTOCONNECT | PW_STREAM_FLAG_MAP_BUFFERS
-                          | PW_STREAM_FLAG_RT_PROCESS),
+        (pw_stream_flags)(PW_STREAM_FLAG_AUTOCONNECT | PW_STREAM_FLAG_MAP_BUFFERS),
         params,
         1);
 

@@ -14,7 +14,7 @@ struct LibPipewire {
     pw_stream* stream = nullptr;
     pw_buffer* buffer = nullptr;
     pw_properties* properties = nullptr;
-    spa_audio_info format;
+    spa_audio_info format = {};
     static struct pw_stream_events stream_events;
     bool loaded = false;
 
