@@ -51,6 +51,7 @@ class Audio {
    private:
     void get_at_sample_time(int64_t until_time_in_samples, bool use_latest);
     void fill_audio_window(int64_t until_time_in_samples);
+    void analyze();
     int32_t available_before(uint64_t start_time_in_samples) const;
     void append_silence(uint64_t num_samples);
 

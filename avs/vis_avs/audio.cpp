@@ -7,6 +7,9 @@
 #include <cstdio>
 #include <cstring>
 
+static constexpr size_t FFT_BUFFER_LEN = 1024;
+static_assert(AUDIO_BUFFER_LEN <= FFT_BUFFER_LEN, "FFT must cover all spectrum bins");
+
 Audio::Audio(size_t ring_buffer_length)
     : lock(lock_init()),
       write_head(0),
@@ -15,8 +18,8 @@ Audio::Audio(size_t ring_buffer_length)
       fft(new FFT()) {
     this->buffer.resize(ring_buffer_length, {0, 0});
     if (this->fft) {
-        this->fft->Init(ring_buffer_length,
-                        ring_buffer_length,
+        this->fft->Init(AUDIO_BUFFER_LEN,
+                        FFT_BUFFER_LEN,
                         1.0f,  // equalize
                         1.0f   // window-function exponent
         );
@@ -64,10 +67,7 @@ void Audio::get_at_time_in_ms(int64_t time_in_ms) {
     this->fill_audio_window((int64_t)until_time_in_samples);
     lock_unlock(this->lock);
 
-    this->fft->time_to_frequency_domain(this->osc.left, this->spec.left);
-    this->fft->time_to_frequency_domain(this->osc.right, this->spec.right);
-    this->osc.average_center();
-    this->spec.average_center();
+    this->analyze();
 }
 
 void Audio::get_at_sample_time(int64_t until_time_in_samples, bool use_latest) {
@@ -78,8 +78,15 @@ void Audio::get_at_sample_time(int64_t until_time_in_samples, bool use_latest) {
     this->fill_audio_window(until_time_in_samples);
     lock_unlock(this->lock);
 
-    this->fft->time_to_frequency_domain(this->osc.left, this->spec.left);
-    this->fft->time_to_frequency_domain(this->osc.right, this->spec.right);
+    this->analyze();
+}
+
+void Audio::analyze() {
+    float spectrum[FFT_BUFFER_LEN] = {};
+    this->fft->time_to_frequency_domain(this->osc.left, spectrum);
+    std::copy_n(spectrum, AUDIO_BUFFER_LEN, this->spec.left);
+    this->fft->time_to_frequency_domain(this->osc.right, spectrum);
+    std::copy_n(spectrum, AUDIO_BUFFER_LEN, this->spec.right);
     this->osc.average_center();
     this->spec.average_center();
 }
