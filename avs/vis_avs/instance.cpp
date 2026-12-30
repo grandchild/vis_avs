@@ -346,8 +346,10 @@ const char* AVS_Instance::error_str() { return this->error.c_str(); }
 bool AVS_Instance::undo() { return false; }
 bool AVS_Instance::redo() { return false; }
 
-Effect* AVS_Instance::get_component_from_handle(AVS_Component_Handle component) {
-    return this->root.find_by_handle(component);
+Effect* AVS_Instance::get_component_from_handle(
+    AVS_Component_Handle component,
+    AVS_Component_Change_Location* location_out) {
+    return this->root.find_by_handle(component, location_out);
 }
 
 void* AVS_Instance::get_buffer(size_t, size_t, int32_t buffer_num, bool) {

@@ -187,13 +187,13 @@ int main(int argc, char const* argv[]) {
             }
         }
         if (effect_list) {
-            AVS_Component_Handle tx =
+            AVS_Component_Change tx =
                 avs_component_create(avs, texer2, 0, AVS_COMPONENT_POSITION_DONTCARE);
-            AVS_Component_Handle el = avs_component_create(
+            AVS_Component_Change el = avs_component_create(
                 avs, effect_list, 0, AVS_COMPONENT_POSITION_DONTCARE);
             if (super_scope) {
                 avs_component_create(
-                    avs, super_scope, el, AVS_COMPONENT_POSITION_CHILD);
+                    avs, super_scope, el.component, AVS_COMPONENT_POSITION_CHILD);
             }
             AVS_Effect_Info effect_list_info;
             avs_effect_info(avs, effect_list, &effect_list_info);
@@ -206,7 +206,8 @@ int main(int argc, char const* argv[]) {
                     output_blend = effect_list_info.parameters[i];
                     for (size_t k = 0; k < param.options_length; k++) {
                         if (strcmp(param.options[k], "Every Other Pixel") == 0) {
-                            avs_parameter_set_int(avs, el, output_blend, k, 0, NULL);
+                            avs_parameter_set_int(
+                                avs, el.component, output_blend, k, 0, NULL);
                         }
                     }
                 }
@@ -214,8 +215,9 @@ int main(int argc, char const* argv[]) {
         }
         AVS_Component_Handle root_component = avs_component_root(avs);
         if (movement) {
-            AVS_Component_Handle mv = avs_component_create(
+            AVS_Component_Change mv_change = avs_component_create(
                 avs, movement, root_component, AVS_COMPONENT_POSITION_CHILD);
+            AVS_Component_Handle mv = mv_change.component;
             AVS_Effect_Info movement_info;
             avs_effect_info(avs, movement, &movement_info);
             AVS_Parameter_Info param;

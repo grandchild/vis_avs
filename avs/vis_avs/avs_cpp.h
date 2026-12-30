@@ -196,9 +196,9 @@ class AVS {
             this->_error = AVS::global_error_str();
             return;
         }
-        uint32_t effects_length;
+        size_t effects_length = 0;
         auto effects = avs_effect_library(this->handle, &effects_length);
-        for (uint32_t i = 0; i < effects_length; i++) {
+        for (size_t i = 0; i < effects_length; i++) {
             this->effects_library.emplace_back(this, effects[i]);
         }
         for (auto effect : this->effects_library) {
@@ -239,9 +239,11 @@ class AVS {
     }
     bool set(const char* preset) const { return avs_preset_set(this->handle, preset); }
     void save(const char* file_path, bool indent) const {
-        avs_preset_save(this->handle, file_path, indent);
+        avs_preset_save(this->handle, file_path, false, indent);
     }
-    std::string get(bool indent) const { return avs_preset_get(this->handle, indent); }
+    std::string get(bool indent) const {
+        return avs_preset_get(this->handle, false, indent);
+    }
     bool set_legacy(uint8_t* preset, size_t preset_length) const {
         return avs_preset_set_legacy(this->handle, preset, preset_length);
     }
@@ -606,29 +608,28 @@ class AVS {
 
         bool move(Component& relative_to, AVS_Component_Position direction) {
             this->clear_error();
-            if (!avs_component_move(
-                    this->avs->handle, this->handle, relative_to.handle, direction)) {
-                return false;
-            }
-            return true;
+            return avs_component_move(
+                       this->avs->handle, this->handle, relative_to.handle, direction)
+                .success;
         }
 
         Component duplicate() {
             this->clear_error();
-            return Component(this->avs,
-                             this->effect,
-                             avs_component_duplicate(this->avs->handle, this->handle));
+            auto change = avs_component_duplicate(this->avs->handle, this->handle);
+            return Component(this->avs, this->effect, change.component);
         }
 
-        bool remove() { return avs_component_delete(this->avs->handle, this->handle); }
+        bool remove() {
+            return avs_component_delete(this->avs->handle, this->handle).success;
+        }
 
         std::vector<Component> children() {
             this->clear_error();
             std::vector<Component> out;
-            uint32_t num_children;
+            size_t num_children = 0;
             auto children =
                 avs_component_children(this->avs->handle, this->handle, &num_children);
-            for (uint32_t i = 0; i < num_children; i++) {
+            for (size_t i = 0; i < num_children; i++) {
                 out.emplace_back(this->avs, this->effect, children[i]);
             }
             return out;
@@ -680,11 +681,9 @@ class AVS {
         const Component& relative_to = Component(NULL, NULL, 0),
         AVS_Component_Position direction = AVS_COMPONENT_POSITION_DONTCARE) {
         this->clear_error();
-        return Component(
-            this,
-            effect,
-            avs_component_create(
-                this->handle, effect->handle, relative_to.handle, direction));
+        auto change = avs_component_create(
+            this->handle, effect->handle, relative_to.handle, direction);
+        return Component(this, effect, change.component);
     }
 };
 

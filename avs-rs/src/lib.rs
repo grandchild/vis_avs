@@ -817,7 +817,7 @@ impl Avs {
         relative_to: &AvsComponent,
         direction: AvsComponentPosition,
     ) -> Result<(), AvsError> {
-        let handle = unsafe {
+        let change = unsafe {
             avs_component_create(
                 self.handle,
                 effect_handle,
@@ -825,7 +825,7 @@ impl Avs {
                 direction.to_value(),
             )
         };
-        if handle == 0 {
+        if !change.success {
             return Err(self.error("component_create"));
         }
         self.reload_component_tree()?;

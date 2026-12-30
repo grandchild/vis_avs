@@ -78,7 +78,8 @@ class Effect {
     bool is_ancestor_of(Effect* descendent);
     void set_enabled(bool enabled);
     virtual void on_enable(bool enabled) { (void)enabled; }
-    Effect* find_by_handle(AVS_Component_Handle handle);
+    Effect* find_by_handle(AVS_Component_Handle handle,
+                           AVS_Component_Change_Location* location_out = nullptr);
     const AVS_Component_Handle* get_child_handles_for_api();
 
     virtual Effect* clone() = 0;

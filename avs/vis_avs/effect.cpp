@@ -205,16 +205,30 @@ void Effect::set_enabled(bool enabled) {
     this->on_enable(enabled);
 }
 
-Effect* Effect::find_by_handle(AVS_Component_Handle handle) {
+static void set_location_out(AVS_Component_Change_Location* out,
+                             AVS_Component_Handle parent,
+                             uint32_t position) {
+    if (out != nullptr) {
+        *out = AVS_Component_Change_Location{parent, position};
+    }
+}
+
+Effect* Effect::find_by_handle(AVS_Component_Handle handle,
+                               AVS_Component_Change_Location* location_out) {
+    set_location_out(location_out, 0, 0);
     if (handle == 0) {
         return nullptr;
     }
     if (this->handle == handle) {
         return this;
     }
-    for (auto child : this->children) {
-        Effect* subtree_result = child->find_by_handle(handle);
+    for (uint32_t i = 0; i < this->children.size(); i++) {
+        Effect* subtree_result =
+            this->children[i]->find_by_handle(handle, location_out);
         if (subtree_result != NULL) {
+            if (location_out != nullptr && location_out->parent == 0) {
+                set_location_out(location_out, this->handle, i);
+            }
             return subtree_result;
         }
     }

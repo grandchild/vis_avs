@@ -185,6 +185,40 @@ typedef struct {
 } AVS_Effect_Info;
 
 /**
+ * The location of a component in the preset tree. The `position` is the index in the
+ * `parent`'s children.
+ */
+typedef struct {
+    AVS_Component_Handle parent;
+    uint32_t position;
+} AVS_Component_Change_Location;
+
+/**
+ * The result of a component create, duplicate or delete operation.
+ *
+ * This and `AVS_Component_Move_Change` allow you to keep track of preset tree changes,
+ * without having to query, and possibly update, the complete tree every time.
+ */
+typedef struct {
+    bool success;
+    AVS_Component_Handle component;
+    AVS_Component_Change_Location location;
+} AVS_Component_Change;
+
+/**
+ * The result of a component move operation.
+ *
+ * This and `AVS_Component_Change` allow you to keep track of preset tree changes,
+ * without having to query, and possibly update, the complete tree every time.
+ */
+typedef struct {
+    bool success;
+    AVS_Component_Handle component;
+    AVS_Component_Change_Location from;
+    AVS_Component_Change_Location to;
+} AVS_Component_Move_Change;
+
+/**
  * Metadata for one of an effect's parameters.
  *
  * Populate this struct by calling `avs_parameter_info()`.
@@ -306,11 +340,12 @@ const AVS_Component_Handle* avs_component_children(AVS_Handle avs,
  * use `AVS_COMPONENT_POSITION_DONTCARE` to highlight this fact. Note that it is the
  * same as `AVS_COMPONENT_POSITION_AFTER`.
  *
- * Returns a handle to the new component. Returns 0 if the `effect` is invalid, doesn't
- * allow creation by users, `relative_to` is not 0 but doesn't exist, or `direction` is
- * invalid or another error occurred.
+ * Returns an `AVS_Component_Change` containing the new component's handle and location
+ * in the preset tree if the operation was successful. Returns `success=false` if the
+ * `effect` is invalid, doesn't allow creation by users, `relative_to` is not 0 but
+ * doesn't exist, or `direction` is invalid or another error occurred.
  */
-AVS_Component_Handle avs_component_create(AVS_Handle avs,
+AVS_Component_Change avs_component_create(AVS_Handle avs,
                                           AVS_Effect_Handle effect,
                                           AVS_Component_Handle relative_to,
                                           AVS_Component_Position direction);
@@ -318,22 +353,25 @@ AVS_Component_Handle avs_component_create(AVS_Handle avs,
 /**
  * Move an existing component from one place in the component tree to another.
  *
- * Returns `false` if the `component` or the `relative_to` cannot be found, the
- * `direction` is invalid (e.g. before/after the root element) or another error
- * occurred.
+ * Returns an `AVS_Component_Move_Change` containing the component's handle and old and
+ * new location in the preset tree if the operation was successful. Returns
+ * `success=false` if the `component` or `relative_to` cannot be found, the `direction`
+ * is invalid (e.g. before/after the root element) or another error occurred.
  */
-bool avs_component_move(AVS_Handle avs,
-                        AVS_Component_Handle component,
-                        AVS_Component_Handle relative_to,
-                        AVS_Component_Position direction);
+AVS_Component_Move_Change avs_component_move(AVS_Handle avs,
+                                             AVS_Component_Handle component,
+                                             AVS_Component_Handle relative_to,
+                                             AVS_Component_Position direction);
 
 /**
  * Duplicate the given `component` and return the new duplicate. The new component will
  * be placed after the original.
  *
- * Returns 0 if the operation fails for some reason.
+ * Returns an `AVS_Component_Change` containing the new component's handle and location
+ * in the preset tree if the operation was successful. Returns `success=false` if the
+ * `component` cannot be found or another error occurred.
  */
-AVS_Component_Handle avs_component_duplicate(AVS_Handle avs,
+AVS_Component_Change avs_component_duplicate(AVS_Handle avs,
                                              AVS_Component_Handle component);
 
 /**
@@ -341,9 +379,12 @@ AVS_Component_Handle avs_component_duplicate(AVS_Handle avs,
  * cleared and a new default root component (with a new handle!) will be added
  * automatically. There's always a root component.
  *
- * Returns `false` if any of the handles cannot be found or another error occurred.
+ * Returns an `AVS_Component_Change` containing the old component's handle and location
+ * in the preset tree if the operation was successful. Returns `success=false` if the
+ * handle cannot be found or another error occurred.
  */
-bool avs_component_delete(AVS_Handle avs, AVS_Component_Handle component);
+AVS_Component_Change avs_component_delete(AVS_Handle avs,
+                                          AVS_Component_Handle component);
 
 /**
  * Use `avs_component_properties_get()` to query a component's built-in properties,

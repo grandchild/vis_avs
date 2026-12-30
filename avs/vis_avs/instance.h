@@ -55,7 +55,9 @@ class AVS_Instance {
     bool redo();
 
     Effect_Info* get_effect_from_handle(AVS_Effect_Handle effect);
-    Effect* get_component_from_handle(AVS_Component_Handle component);
+    Effect* get_component_from_handle(
+        AVS_Component_Handle component,
+        AVS_Component_Change_Location* location_out = nullptr);
 
     void* get_buffer(size_t w,
                      size_t h,

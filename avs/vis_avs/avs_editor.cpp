@@ -34,6 +34,7 @@ static bool resolve_handles(AVS_Handle avs,
                             AVS_Instance** instance_out = NULL,
                             Effect_Info** effect_out = NULL,
                             Effect** component_out = NULL,
+                            AVS_Component_Change_Location* location_out = NULL,
                             const Parameter** parameter_out = NULL) {
     AVS_Instance* instance = get_instance_from_handle(avs);
     if (instance == NULL) {
@@ -51,7 +52,7 @@ static bool resolve_handles(AVS_Handle avs,
         }
     }
     if (component_out != NULL) {
-        *component_out = instance->get_component_from_handle(component);
+        *component_out = instance->get_component_from_handle(component, location_out);
         if (*component_out == NULL) {
             instance->error = "Cannot find component in preset";
             return false;
@@ -169,34 +170,42 @@ const AVS_Component_Handle* avs_component_children(AVS_Handle avs,
     return _component->get_child_handles_for_api();
 }
 
+static inline AVS_Component_Change component_change_error() {
+    return {false, 0, {0, 0}};
+}
+
+static inline AVS_Component_Move_Change component_move_change_error() {
+    return {false, 0, {0, 0}, {0, 0}};
+}
+
 AVS_EDITOR_API
-AVS_Component_Handle avs_component_create(AVS_Handle avs,
+AVS_Component_Change avs_component_create(AVS_Handle avs,
                                           AVS_Effect_Handle effect,
                                           AVS_Component_Handle relative_to,
                                           AVS_Component_Position direction) {
     AVS_Instance* instance;
     Effect_Info* _effect;
     if (!resolve_handles(avs, effect, 0, 0, &instance, &_effect)) {
-        return 0;
+        return component_change_error();
     }
     if (!_effect->is_createable_by_user()) {
         instance->error = "Effect is not user-creatable";
-        return 0;
+        return component_change_error();
     }
     Effect* relative_to_tree = &instance->root;
     Effect::Insert_Direction insert_direction = Effect::INSERT_CHILD;
     if (relative_to != 0) {
-        relative_to_tree = instance->get_component_from_handle(relative_to);
+        relative_to_tree = instance->get_component_from_handle(relative_to, nullptr);
         if (relative_to_tree == nullptr) {
             instance->error = "Cannot find target component in preset";
-            return 0;
+            return component_change_error();
         }
         switch (direction) {
             case AVS_COMPONENT_POSITION_BEFORE:
             case AVS_COMPONENT_POSITION_AFTER:
                 if (relative_to_tree == &instance->root) {
                     instance->error = "Cannot insert before or after root component";
-                    return 0;
+                    return component_change_error();
                 }
                 insert_direction = direction == AVS_COMPONENT_POSITION_BEFORE
                                        ? Effect::INSERT_BEFORE
@@ -210,42 +219,48 @@ AVS_Component_Handle avs_component_create(AVS_Handle avs,
             case AVS_COMPONENT_POSITION_CHILD:
                 if (!relative_to_tree->can_have_child_components()) {
                     instance->error = "Selected effect cannot have children";
-                    return 0;
+                    return component_change_error();
                 }
                 insert_direction = Effect::INSERT_CHILD;
                 break;
-            default: instance->error = "Invalid insertion direction"; return 0;
+            default:
+                instance->error = "Invalid insertion direction";
+                return component_change_error();
         }
     }
     std::unique_ptr<Effect> component(component_factory(_effect, instance));
     if (component == nullptr) {
         instance->error = "Failed to find internal component class";
-        return 0;
+        return component_change_error();
     }
     if (instance->root.insert(component.get(), relative_to_tree, insert_direction)
         == nullptr) {
         instance->error = "Insertion of new component failed";
-        return 0;
+        return component_change_error();
     }
     AVS_Component_Handle handle = component->handle;
     component.release();
-    return handle;
+    AVS_Component_Change_Location create_location = {};
+    instance->get_component_from_handle(handle, &create_location);
+    return AVS_Component_Change{true, handle, create_location};
 }
 
 AVS_EDITOR_API
-bool avs_component_move(AVS_Handle avs,
-                        AVS_Component_Handle component,
-                        AVS_Component_Handle relative_to,
-                        AVS_Component_Position direction) {
+AVS_Component_Move_Change avs_component_move(AVS_Handle avs,
+                                             AVS_Component_Handle component,
+                                             AVS_Component_Handle relative_to,
+                                             AVS_Component_Position direction) {
     AVS_Instance* instance;
     Effect* _component;
-    if (!resolve_handles(avs, 0, component, 0, &instance, NULL, &_component)) {
-        return false;
+    AVS_Component_Change_Location from_location = {};
+    if (!resolve_handles(
+            avs, 0, component, 0, &instance, NULL, &_component, &from_location)) {
+        return component_move_change_error();
     }
-    Effect* _relative_to = instance->get_component_from_handle(relative_to);
+    Effect* _relative_to = instance->get_component_from_handle(relative_to, nullptr);
     if (_relative_to == NULL) {
         instance->error = "Cannot find target component in preset";
-        return false;
+        return component_move_change_error();
     }
     Effect::Insert_Direction _direction = Effect::INSERT_AFTER;
     switch (direction) {
@@ -253,49 +268,59 @@ bool avs_component_move(AVS_Handle avs,
         case AVS_COMPONENT_POSITION_DONTCARE:
         case AVS_COMPONENT_POSITION_AFTER: _direction = Effect::INSERT_AFTER; break;
         case AVS_COMPONENT_POSITION_CHILD: _direction = Effect::INSERT_CHILD; break;
-        default: instance->error = "Invalid move direction"; return false;
+        default:
+            instance->error = "Invalid move direction";
+            return component_move_change_error();
     }
     Effect* result = instance->root.move(_component, _relative_to, _direction);
     if (result == NULL) {
         instance->error = "Move failed";
-        return false;
+        return component_move_change_error();
     }
-    return true;
+    AVS_Component_Change_Location to_location = {};
+    instance->get_component_from_handle(component, &to_location);
+    return AVS_Component_Move_Change{true, component, from_location, to_location};
 }
 
 AVS_EDITOR_API
-AVS_Component_Handle avs_component_duplicate(AVS_Handle avs,
+AVS_Component_Change avs_component_duplicate(AVS_Handle avs,
                                              AVS_Component_Handle component) {
     AVS_Instance* instance;
     Effect* _component;
     if (!resolve_handles(avs, 0, component, 0, &instance, NULL, &_component)) {
-        return 0;
+        return component_change_error();
     }
     if (_component == &instance->root) {
         instance->error = "Cannot duplicate root component";
-        return 0;
+        return component_change_error();
     }
     Effect* duplicate = instance->root.duplicate(_component);
     if (duplicate == NULL) {
         instance->error = "Cannot copy component";
-        return 0;
+        return component_change_error();
     }
-    return duplicate->handle;
+    AVS_Component_Change_Location location = {};
+    instance->get_component_from_handle(duplicate->handle, &location);
+    return AVS_Component_Change{true, duplicate->handle, location};
 }
 
 AVS_EDITOR_API
-bool avs_component_delete(AVS_Handle avs, AVS_Component_Handle component) {
+AVS_Component_Change avs_component_delete(AVS_Handle avs,
+                                          AVS_Component_Handle component) {
     AVS_Instance* instance;
     Effect* _component;
-    if (!resolve_handles(avs, 0, component, 0, &instance, NULL, &_component)) {
-        return false;
+    AVS_Component_Change_Location location = {};
+    if (!resolve_handles(
+            avs, 0, component, 0, &instance, NULL, &_component, &location)) {
+        return component_change_error();
     }
     if (component == instance->root.handle) {
+        AVS_Component_Handle old_root = instance->root.handle;
         instance->clear();
-        return true;
+        return AVS_Component_Change{true, old_root, location};
     }
     instance->root.remove(_component);
-    return true;
+    return AVS_Component_Change{true, component, location};
 }
 
 AVS_EDITOR_API
@@ -341,7 +366,7 @@ bool avs_parameter_info(AVS_Handle avs,
     Effect_Info* _effect;
     const Parameter* _parameter;
     if (!resolve_handles(
-            avs, effect, 0, parameter, &instance, &_effect, NULL, &_parameter)) {
+            avs, effect, 0, parameter, &instance, &_effect, NULL, NULL, &_parameter)) {
         info_out->type = AVS_PARAM_INVALID;
         info_out->name = "";
         info_out->description = "";
@@ -388,7 +413,7 @@ bool avs_parameter_get_bool(AVS_Handle avs,
     Effect* _component;
     const Parameter* _parameter;
     if (!resolve_handles(
-            avs, 0, component, parameter, NULL, NULL, &_component, &_parameter)) {
+            avs, 0, component, parameter, NULL, NULL, &_component, NULL, &_parameter)) {
         return false;
     }
     auto parameter_path = make_parameter_tree_path(list_depth, list_indices);
@@ -403,7 +428,7 @@ int64_t avs_parameter_get_int(AVS_Handle avs,
     Effect* _component;
     const Parameter* _parameter;
     if (!resolve_handles(
-            avs, 0, component, parameter, NULL, NULL, &_component, &_parameter)) {
+            avs, 0, component, parameter, NULL, NULL, &_component, NULL, &_parameter)) {
         return 0;
     }
     auto parameter_path = make_parameter_tree_path(list_depth, list_indices);
@@ -418,7 +443,7 @@ double avs_parameter_get_float(AVS_Handle avs,
     Effect* _component;
     const Parameter* _parameter;
     if (!resolve_handles(
-            avs, 0, component, parameter, NULL, NULL, &_component, &_parameter)) {
+            avs, 0, component, parameter, NULL, NULL, &_component, NULL, &_parameter)) {
         return 0.0;
     }
     auto parameter_path = make_parameter_tree_path(list_depth, list_indices);
@@ -433,7 +458,7 @@ uint64_t avs_parameter_get_color(AVS_Handle avs,
     Effect* _component;
     const Parameter* _parameter;
     if (!resolve_handles(
-            avs, 0, component, parameter, NULL, NULL, &_component, &_parameter)) {
+            avs, 0, component, parameter, NULL, NULL, &_component, NULL, &_parameter)) {
         return 0;
     }
     auto parameter_path = make_parameter_tree_path(list_depth, list_indices);
@@ -448,7 +473,7 @@ const char* avs_parameter_get_string(AVS_Handle avs,
     Effect* _component;
     const Parameter* _parameter;
     if (!resolve_handles(
-            avs, 0, component, parameter, NULL, NULL, &_component, &_parameter)) {
+            avs, 0, component, parameter, NULL, NULL, &_component, NULL, &_parameter)) {
         return "";
     }
     auto parameter_path = make_parameter_tree_path(list_depth, list_indices);
@@ -465,8 +490,15 @@ bool avs_parameter_set_bool(AVS_Handle avs,
     AVS_Instance* instance;
     Effect* _component;
     const Parameter* _parameter;
-    if (!resolve_handles(
-            avs, 0, component, parameter, &instance, NULL, &_component, &_parameter)) {
+    if (!resolve_handles(avs,
+                         0,
+                         component,
+                         parameter,
+                         &instance,
+                         NULL,
+                         &_component,
+                         NULL,
+                         &_parameter)) {
         return false;
     }
     auto parameter_path = make_parameter_tree_path(list_depth, list_indices);
@@ -482,8 +514,15 @@ bool avs_parameter_set_int(AVS_Handle avs,
     AVS_Instance* instance;
     Effect* _component;
     const Parameter* _parameter;
-    if (!resolve_handles(
-            avs, 0, component, parameter, &instance, NULL, &_component, &_parameter)) {
+    if (!resolve_handles(avs,
+                         0,
+                         component,
+                         parameter,
+                         &instance,
+                         NULL,
+                         &_component,
+                         NULL,
+                         &_parameter)) {
         return false;
     }
     auto parameter_path = make_parameter_tree_path(list_depth, list_indices);
@@ -499,8 +538,15 @@ bool avs_parameter_set_float(AVS_Handle avs,
     AVS_Instance* instance;
     Effect* _component;
     const Parameter* _parameter;
-    if (!resolve_handles(
-            avs, 0, component, parameter, &instance, NULL, &_component, &_parameter)) {
+    if (!resolve_handles(avs,
+                         0,
+                         component,
+                         parameter,
+                         &instance,
+                         NULL,
+                         &_component,
+                         NULL,
+                         &_parameter)) {
         return false;
     }
     auto parameter_path = make_parameter_tree_path(list_depth, list_indices);
@@ -516,8 +562,15 @@ bool avs_parameter_set_color(AVS_Handle avs,
     AVS_Instance* instance;
     Effect* _component;
     const Parameter* _parameter;
-    if (!resolve_handles(
-            avs, 0, component, parameter, &instance, NULL, &_component, &_parameter)) {
+    if (!resolve_handles(avs,
+                         0,
+                         component,
+                         parameter,
+                         &instance,
+                         NULL,
+                         &_component,
+                         NULL,
+                         &_parameter)) {
         return false;
     }
     auto parameter_path = make_parameter_tree_path(list_depth, list_indices);
@@ -533,8 +586,15 @@ bool avs_parameter_set_string(AVS_Handle avs,
     AVS_Instance* instance;
     Effect* _component;
     const Parameter* _parameter;
-    if (!resolve_handles(
-            avs, 0, component, parameter, &instance, NULL, &_component, &_parameter)) {
+    if (!resolve_handles(avs,
+                         0,
+                         component,
+                         parameter,
+                         &instance,
+                         NULL,
+                         &_component,
+                         NULL,
+                         &_parameter)) {
         return false;
     }
     auto parameter_path = make_parameter_tree_path(list_depth, list_indices);
@@ -551,7 +611,7 @@ const int64_t* avs_parameter_get_int_array(AVS_Handle avs,
     Effect* _component;
     const Parameter* _parameter;
     if (!resolve_handles(
-            avs, 0, component, parameter, NULL, NULL, &_component, &_parameter)) {
+            avs, 0, component, parameter, NULL, NULL, &_component, NULL, &_parameter)) {
         *length_out = 0;
         return NULL;
     }
@@ -570,7 +630,7 @@ const double* avs_parameter_get_float_array(AVS_Handle avs,
     Effect* _component;
     const Parameter* _parameter;
     if (!resolve_handles(
-            avs, 0, component, parameter, NULL, NULL, &_component, &_parameter)) {
+            avs, 0, component, parameter, NULL, NULL, &_component, NULL, &_parameter)) {
         *length_out = 0;
         return NULL;
     }
@@ -589,7 +649,7 @@ const uint64_t* avs_parameter_get_color_array(AVS_Handle avs,
     Effect* _component;
     const Parameter* _parameter;
     if (!resolve_handles(
-            avs, 0, component, parameter, NULL, NULL, &_component, &_parameter)) {
+            avs, 0, component, parameter, NULL, NULL, &_component, NULL, &_parameter)) {
         *length_out = 0;
         return NULL;
     }
@@ -608,8 +668,15 @@ bool avs_parameter_run_action(AVS_Handle avs,
     AVS_Instance* instance;
     Effect* _component;
     const Parameter* _parameter;
-    if (!resolve_handles(
-            avs, 0, component, parameter, &instance, NULL, &_component, &_parameter)) {
+    if (!resolve_handles(avs,
+                         0,
+                         component,
+                         parameter,
+                         &instance,
+                         NULL,
+                         &_component,
+                         NULL,
+                         &_parameter)) {
         return false;
     }
     return _component->run_action(_parameter,
@@ -625,8 +692,15 @@ int64_t avs_parameter_list_length(AVS_Handle avs,
     AVS_Instance* instance;
     Effect* _component;
     const Parameter* _parameter;
-    if (!resolve_handles(
-            avs, 0, component, parameter, &instance, NULL, &_component, &_parameter)) {
+    if (!resolve_handles(avs,
+                         0,
+                         component,
+                         parameter,
+                         &instance,
+                         NULL,
+                         &_component,
+                         NULL,
+                         &_parameter)) {
         return -1;
     }
     if (_parameter->type != AVS_PARAM_LIST) {
@@ -656,8 +730,15 @@ bool avs_parameter_list_element_add(AVS_Handle avs,
     AVS_Instance* instance;
     Effect* _component;
     const Parameter* _parameter;
-    if (!resolve_handles(
-            avs, 0, component, parameter, &instance, NULL, &_component, &_parameter)) {
+    if (!resolve_handles(avs,
+                         0,
+                         component,
+                         parameter,
+                         &instance,
+                         NULL,
+                         &_component,
+                         NULL,
+                         &_parameter)) {
         return false;
     }
     if (_parameter->type != AVS_PARAM_LIST) {
@@ -681,8 +762,15 @@ bool avs_parameter_list_element_move(AVS_Handle avs,
     AVS_Instance* instance;
     Effect* _component;
     const Parameter* _parameter;
-    if (!resolve_handles(
-            avs, 0, component, parameter, &instance, NULL, &_component, &_parameter)) {
+    if (!resolve_handles(avs,
+                         0,
+                         component,
+                         parameter,
+                         &instance,
+                         NULL,
+                         &_component,
+                         NULL,
+                         &_parameter)) {
         return false;
     }
     if (_parameter->type != AVS_PARAM_LIST) {
@@ -705,8 +793,15 @@ bool avs_parameter_list_element_remove(AVS_Handle avs,
     AVS_Instance* instance;
     Effect* _component;
     const Parameter* _parameter;
-    if (!resolve_handles(
-            avs, 0, component, parameter, &instance, NULL, &_component, &_parameter)) {
+    if (!resolve_handles(avs,
+                         0,
+                         component,
+                         parameter,
+                         &instance,
+                         NULL,
+                         &_component,
+                         NULL,
+                         &_parameter)) {
         return false;
     }
     if (_parameter->type != AVS_PARAM_LIST) {
