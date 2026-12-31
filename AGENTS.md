@@ -82,7 +82,6 @@ the maintainer's normal author identity. Retain the actual committer identity.
   decide where unfinished/temporary work belongs outside the working tree. Keep the
   pending Test effect registration out of comparison builds: its legacy ID 0 shadows
   Simple.
-- Finish and describe the ALLCAPS commits on `dev`, then merge into `main`.
 - Text: prioritize fonts, size and placement over hinting; use the frozen reference in
   `experiments/text-baseline/`. User-selectable legacy code pages are deferred.
 - Replace remaining effects' inline assembly with SIMD intrinsics. Convolution matches
