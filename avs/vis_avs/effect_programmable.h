@@ -170,9 +170,11 @@ class Programmable_Effect
         : Super(other),
           code_lock(lock_init()),
           code_init(this->avs, this->vm_context, this->config.init, this->code_lock),
-          code_frame(this->avs, this->vm_context, this->config.init, this->code_lock),
-          code_beat(this->avs, this->vm_context, this->config.init, this->code_lock),
-          code_point(this->avs, this->vm_context, this->config.init, this->code_lock) {}
+          code_frame(this->avs, this->vm_context, this->config.frame, this->code_lock),
+          code_beat(this->avs, this->vm_context, this->config.beat, this->code_lock),
+          code_point(this->avs, this->vm_context, this->config.point, this->code_lock) {
+        this->need_full_recompile();
+    }
     Programmable_Effect& operator=(const Programmable_Effect& other) {
         Programmable_Effect tmp(other);
         this->swap_code(tmp);
