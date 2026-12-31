@@ -305,7 +305,12 @@ fn render_image(
     let mut avs_buffer_data = AvsBufferData::Vec(&mut framebuffer);
     let mut avs_framebuffer =
         AvsFramebuffer { data: &mut avs_buffer_data, width, height };
-    let mut warmup_frames: i64 = avs.root()?.config["Warmup Frames"].get_value()?;
+    let mut warmup_frames: i64 = avs
+        .root()?
+        .config
+        .get("Warmup Frames")
+        .ok_or_else(|| anyhow!("Root has no Warmup Frames parameter"))?
+        .get_value()?;
     if warmup_frames < 0 {
         warmup_frames = 100;
     }

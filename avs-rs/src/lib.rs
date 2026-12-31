@@ -856,14 +856,23 @@ impl AvsConfigParameter {
     pub fn get(&self, index: usize) -> Result<&AvsComponentConfig, AvsError> {
         match self.parameter.r#type {
             AvsParameterType::List => {
-                if index < self.cached_nested_configs.len() {
-                    Ok(&self.cached_nested_configs[index])
-                } else {
-                    Err(AvsError::with_str(&format!(
-                        "List index {} out of bounds",
-                        index
-                    )))
-                }
+                self.cached_nested_configs.get(index).ok_or_else(|| {
+                    AvsError::with_string(format!("List index {index} out of bounds"))
+                })
+            }
+            _ => Err(AvsError::with_str("Cannot index into non-list parameter")),
+        }
+    }
+
+    pub fn get_mut(
+        &mut self,
+        index: usize,
+    ) -> Result<&mut AvsComponentConfig, AvsError> {
+        match self.parameter.r#type {
+            AvsParameterType::List => {
+                self.cached_nested_configs.get_mut(index).ok_or_else(|| {
+                    AvsError::with_string(format!("List index {index} out of bounds"))
+                })
             }
             _ => Err(AvsError::with_str("Cannot index into non-list parameter")),
         }
@@ -1449,43 +1458,9 @@ impl AvsComponentConfig {
     pub fn get(&self, key: &str) -> Option<&AvsConfigParameter> {
         self.cached_parameters.get(key)
     }
-}
 
-impl std::ops::Index<&str> for AvsComponentConfig {
-    type Output = AvsConfigParameter;
-
-    fn index(&self, key: &str) -> &Self::Output {
-        self.cached_parameters
-            .get(key)
-            .unwrap_or_else(|| panic!("Parameter '{}' not found", key))
-    }
-}
-
-impl std::ops::IndexMut<&str> for AvsComponentConfig {
-    fn index_mut(&mut self, key: &str) -> &mut Self::Output {
-        self.cached_parameters
-            .get_mut(key)
-            .unwrap_or_else(|| panic!("Parameter '{}' not found", key))
-    }
-}
-
-impl std::ops::Index<usize> for AvsConfigParameter {
-    type Output = AvsComponentConfig;
-
-    fn index(&self, index: usize) -> &Self::Output {
-        if !matches!(self.parameter.r#type, AvsParameterType::List) {
-            panic!("Cannot index into non-list parameter");
-        }
-        &self.cached_nested_configs[index]
-    }
-}
-
-impl std::ops::IndexMut<usize> for AvsConfigParameter {
-    fn index_mut(&mut self, index: usize) -> &mut Self::Output {
-        if !matches!(self.parameter.r#type, AvsParameterType::List) {
-            panic!("Cannot index into non-list parameter");
-        }
-        &mut self.cached_nested_configs[index]
+    pub fn get_mut(&mut self, key: &str) -> Option<&mut AvsConfigParameter> {
+        self.cached_parameters.get_mut(key)
     }
 }
 
