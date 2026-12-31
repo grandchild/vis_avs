@@ -88,6 +88,24 @@ bool avs_render_frame(AVS_Handle avs,
         instance->error = "Framebuffer must not be NULL";
         return false;
     }
+    if (pixel_format != AVS_PIXEL_RGB0_8) {
+        instance->error = "Unsupported pixel format";
+        return false;
+    }
+    if (width == 0 || height == 0 || width % 4 != 0 || height % 2 != 0) {
+        instance->error =
+            "Framebuffer width must be a positive multiple of 4 and height a positive "
+            "multiple of 2";
+        return false;
+    }
+    if (width > INT32_MAX / sizeof(uint32_t) / height) {
+        instance->error = "Framebuffer exceeds the renderer's signed 32-bit size limit";
+        return false;
+    }
+    if (reinterpret_cast<uintptr_t>(framebuffer) % alignof(uint32_t) != 0) {
+        instance->error = "Framebuffer must be aligned for 32-bit pixels";
+        return false;
+    }
     return instance->render_frame(
         framebuffer, time_in_ms, is_beat, width, height, pixel_format);
 }

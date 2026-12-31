@@ -64,29 +64,25 @@ void Buffer::swap(Buffer& other) {
     std::swap(this->owns_data, other.owns_data);
 }
 
-RenderContext::RenderContext(size_t w,
-                             size_t h,
-                             AVS_Pixel_Format pixel_format,
+RenderContext::RenderContext(Buffer& secondary,
                              std::array<Buffer, 8>& global_buffers,
                              Audio& audio,
                              void* external_buffer)
-    : w(w),
-      h(h),
-      pixel_format(pixel_format),
-      framebuffers{Buffer(w, h, pixel_format, external_buffer),
-                   Buffer(w, h, pixel_format)},
+    : output(secondary.w, secondary.h, secondary.pixel_format, external_buffer),
+      framebuffers{&this->output, &secondary},
+      w(secondary.w),
+      h(secondary.h),
+      pixel_format(secondary.pixel_format),
       global_buffers(global_buffers),
-      audio(audio) {
-    this->fill_framebuffers_with_uninit_pattern();
-}
+      audio(audio) {}
 
 // Uninitialized framebuffer pixels should not appear in the output. If they do, it
 // means some effect is not rendering to the framebuffer(s) completely and correctly.
 // Framebuffer 0: red/green checkerboard
 // Framebuffer 1: yellow/magenta checkerboard
 void RenderContext::fill_framebuffers_with_uninit_pattern() {
-    auto fb0 = (pixel_rgb0_8*)this->framebuffers[0].data;
-    auto fb1 = (pixel_rgb0_8*)this->framebuffers[1].data;
+    auto fb0 = (pixel_rgb0_8*)this->framebuffers[0]->data;
+    auto fb1 = (pixel_rgb0_8*)this->framebuffers[1]->data;
     bool color_switch = false;
     for (size_t y = 0; y < h; y++) {
         for (size_t x = 0; x < w; x++) {
@@ -113,6 +109,6 @@ void RenderContext::copy_secondary_to_output_framebuffer_if_needed() {
         // next frame the previous contents of the secondary buffer are never
         // considered and can be left as-is.
         this->swap_framebuffers();
-        this->framebuffers[0] = this->framebuffers[1];
+        *this->framebuffers[0] = *this->framebuffers[1];
     }
 }

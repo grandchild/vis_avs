@@ -12,6 +12,7 @@
 
 #include "../platform.h"
 
+#include <memory>
 #include <string>
 
 class AVS_Instance {
@@ -86,7 +87,7 @@ class AVS_Instance {
     std::string error;
     const char* audio_devices[1] = {""};
 
-    RenderContext* render_context = nullptr;
+    std::unique_ptr<Buffer> render_buffer;
     E_Root root;
     /** Used for transitioning between presets. */
     E_Root root_secondary;

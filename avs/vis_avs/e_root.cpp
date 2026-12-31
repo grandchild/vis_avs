@@ -89,7 +89,7 @@ int E_Root::render(char visdata[2][2][576],
 
 void E_Root::render_with_context(RenderContext& ctx) {
     if (this->config.clear || this->is_first_render) {
-        memset(ctx.framebuffers[0].data, 0, ctx.w * ctx.h * sizeof(pixel_rgb0_8));
+        memset(ctx.framebuffers[0]->data, 0, ctx.w * ctx.h * sizeof(pixel_rgb0_8));
         this->is_first_render = false;
     }
     char visdata[2][2][576];
@@ -100,8 +100,8 @@ void E_Root::render_with_context(RenderContext& ctx) {
         }
         bool swap = effect->render(visdata,
                                    ctx.audio.is_beat,
-                                   (int32_t*)ctx.framebuffers[0].data,
-                                   (int32_t*)ctx.framebuffers[1].data,
+                                   (int32_t*)ctx.framebuffers[0]->data,
+                                   (int32_t*)ctx.framebuffers[1]->data,
                                    ctx.w,
                                    ctx.h);
         if (swap) {

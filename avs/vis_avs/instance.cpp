@@ -12,6 +12,7 @@
 #include "../3rdparty/WDL-EEL2/eel2/ns-eel.h"
 
 #include <cstdio>
+#include <new>
 
 #include <sys/stat.h>
 
@@ -33,7 +34,6 @@ AVS_Instance::AVS_Instance(const char* base_path,
 }
 
 AVS_Instance::~AVS_Instance() {
-    delete this->render_context;
     if (this->audio_source == AVS_AUDIO_INTERNAL) {
         this->audio.audio_in_stop();
     }
@@ -54,17 +54,22 @@ bool AVS_Instance::render_frame(void* framebuffer,
                                 AVS_Pixel_Format pixel_format) {
     this->init_global_buffers_if_needed(width, height, pixel_format);
     this->update_time(time_in_ms);
-    if (!this->render_context) {
-        this->render_context = new RenderContext(width,
-                                                 height,
-                                                 pixel_format,
-                                                 *this->global_buffers,
-                                                 this->audio,
-                                                 framebuffer);
-        if (!this->render_context) {
-            this->error = "Failed to allocate render context";
+    const bool reset_buffer = !this->render_buffer || this->render_buffer->w != width
+                              || this->render_buffer->h != height
+                              || this->render_buffer->pixel_format != pixel_format;
+    if (reset_buffer) {
+        std::unique_ptr<Buffer> buffer(new (std::nothrow)
+                                           Buffer(width, height, pixel_format));
+        if (!buffer || !buffer->data) {
+            this->error = "Failed to allocate render buffer";
             return false;
         }
+        this->render_buffer = std::move(buffer);
+    }
+    RenderContext context(
+        *this->render_buffer, *this->global_buffers, this->audio, framebuffer);
+    if (reset_buffer) {
+        context.fill_framebuffers_with_uninit_pattern();
     }
     if (time_in_ms >= 0) {
         this->audio.get_at_time_in_ms(this->current_time_in_ms
@@ -77,7 +82,7 @@ bool AVS_Instance::render_frame(void* framebuffer,
     } else if (this->beat_source == AVS_BEAT_INTERNAL && is_beat) {
         log_warn("`is_beat` is set to true but beat_source is AVS_BEAT_INTERNAL");
     }
-    this->root.render_with_context(*this->render_context);
+    this->root.render_with_context(context);
 
     // char visdata[2][2][AUDIO_BUFFER_LEN];
     // this->root.render(

@@ -31,7 +31,8 @@ struct Buffer {
 };
 
 struct RenderContext {
-    Buffer framebuffers[2];
+    Buffer output;
+    Buffer* framebuffers[2];
     size_t w = 0;
     size_t h = 0;
     AVS_Pixel_Format pixel_format = AVS_PIXEL_RGB0_8;
@@ -40,12 +41,12 @@ struct RenderContext {
     bool is_preinit = false;
     bool needs_final_fb_copy = false;
 
-    RenderContext(size_t w,
-                  size_t h,
-                  AVS_Pixel_Format pixel_format,
+    RenderContext(Buffer& secondary,
                   std::array<Buffer, 8>& global_buffers,
                   Audio& audio,
-                  void* external_buffer = nullptr);
+                  void* external_buffer);
+    RenderContext(const RenderContext&) = delete;
+    RenderContext& operator=(const RenderContext&) = delete;
     void fill_framebuffers_with_uninit_pattern();
     void swap_framebuffers();
     void copy_secondary_to_output_framebuffer_if_needed();
