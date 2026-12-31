@@ -236,6 +236,7 @@ Effect* Effect::find_by_handle(AVS_Component_Handle handle,
 }
 
 const AVS_Component_Handle* Effect::get_child_handles_for_api() {
+    // TODO [bug]: Make handle copy thread-safe
     AVS_Component_Handle* old_handles = this->child_handles_for_api;
     AVS_Component_Handle* new_handles = new AVS_Component_Handle[this->children.size()];
     for (size_t i = 0; i < this->children.size(); ++i) {
