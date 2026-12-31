@@ -83,9 +83,10 @@ the maintainer's normal author identity. Retain the actual committer identity.
 - Finish and describe the ALLCAPS commits on `dev`, then merge into `main`.
 - Review and integrate text-engine changes from `../vis_avs_llm/`.
 - Finish the Rust library wrapper.
-- Replace remaining effects' inline assembly with SIMD intrinsics. Convolution's
-  scalar/JIT rewrite still needs Winamp output comparisons, especially edge cases;
-  backend agreement on the existing smoke preset does not establish compatibility.
+- Replace remaining effects' inline assembly with SIMD intrinsics. Convolution matches
+  20 Winamp frames for `../presets/convolution.avs`; broader edge-case coverage remains
+  unverified. Texer2's scalar/SSE example renders agree, but Winamp comparisons differ;
+  align audio inputs before attributing remaining differences to rasterization.
 - Make Linux audio reliable, then enable CLI preset + audio-file → video rendering.
   Windows audio work is parked; leave the unfinished WASAPI changes untouched.
 - Design and establish module-level unit/functional testing. No framework is

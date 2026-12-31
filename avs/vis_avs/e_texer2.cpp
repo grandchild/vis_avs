@@ -1,5 +1,5 @@
 #include "e_texer2.h"
-#include "e_texer2_macros.h"
+#include "e_texer2_helpers.h"
 
 #include "avs_eelif.h"
 #include "blend.h"
@@ -238,10 +238,10 @@ void E_Texer2::load_default_image() {
 }
 
 struct RECTi {
-    int left;
-    int top;
-    int right;
-    int bottom;
+    int64_t left;
+    int64_t top;
+    int64_t right;
+    int64_t bottom;
 };
 
 struct RECTf {
@@ -260,51 +260,48 @@ void E_Texer2::DrawParticle(int* framebuffer,
                             double sizex,
                             double sizey,
                             unsigned int color) {
-    // Adjust width/height
+    if (framebuffer == nullptr || texture == nullptr || this->iw < 2 || this->ih < 2
+        || w <= 0 || h <= 0 || !std::isfinite(x) || !std::isfinite(y)
+        || !std::isfinite(sizex) || !std::isfinite(sizey)) {
+        return;
+    }
+    const int stride = w;
+    const int iw = this->iw - 1;
+    const int ih = this->ih - 1;
     --w;
     --h;
-    --(this->iw);  // member vars, restore later!
-    --(this->ih);
-
-    // Texture Coordinates
+    const unsigned mode = g_line_blend_mode & 0xff;
+    const unsigned alpha = (g_line_blend_mode >> 8) & 0xff;
+    if (mode > BLEND_MINIMUM) {
+        return;
+    }
     double x0 = 0.0;
     double y0 = 0.0;
-
-    /***************************************************************************/
-    /***************************************************************************/
-    /*   Scaling renderer                                                      */
-    /***************************************************************************/
-    /***************************************************************************/
     if (this->config.resize) {
         RECTf r;
-        // Determine area rectangle,
-        // correct with half pixel for correct pixel coverage
         r.left = -iw * .5 * sizex + 0.5 + (x * .5 + .5) * w;
         r.top = -ih * .5 * sizey + 0.5 + (y * .5 + .5) * h;
         r.right = (iw - 1) * .5 * sizex + 0.5 + (x * .5 + .5) * w;
         r.bottom = (ih - 1) * .5 * sizey + 0.5 + (y * .5 + .5) * h;
-
-        RECTi r2;
-        r2.left = RoundToInt(r.left);
-        r2.top = RoundToInt(r.top);
-        r2.right = RoundToInt(r.right);
-        r2.bottom = RoundToInt(r.bottom);
-
-        // Visiblity culling
-        if ((r2.right < 0.0f) || (r2.left > w) || (r2.bottom < 0.0f) || (r2.top > h)) {
-            goto skippart;
+        if (!(r.right > r.left) || !(r.bottom > r.top) || !std::isfinite(r.left)
+            || !std::isfinite(r.top) || !std::isfinite(r.right)
+            || !std::isfinite(r.bottom)) {
+            return;
         }
-
-        // Subpixel adjustment for first texel
+        RECTi r2{RoundToInt(r.left),
+                 RoundToInt(r.top),
+                 RoundToInt(r.right),
+                 RoundToInt(r.bottom)};
+        if (r2.right < 0 || r2.left > w || r2.bottom < 0 || r2.top > h) {
+            return;
+        }
         x0 = (0.5 - Fractional(r.left + 0.5)) / (r.right - r.left);
         y0 = (0.5 - Fractional(r.top + 0.5)) / (r.bottom - r.top);
-
-        // Window edge clipping
-        if (r.left < 0.0f) {
+        if (r.left < 0.0) {
             x0 = -r.left / (r.right - r.left);
             r2.left = 0;
         }
-        if (r.top < 0.0f) {
+        if (r.top < 0.0) {
             y0 = -r.top / (r.bottom - r.top);
             r2.top = 0;
         }
@@ -314,437 +311,60 @@ void E_Texer2::DrawParticle(int* framebuffer,
         if (r.bottom > h) {
             r2.bottom = h;
         }
-
-        {
-            double fx0 = x0 * iw;
-            double fy0 = y0 * ih;
-
-            int cx0 = RoundToInt(fx0);
-            int cy0 = RoundToInt(fy0);
-
-            // fixed point fractional part of first coordinate
-            int dx = 65535 - FloorToInt((.5f - (fx0 - cx0)) * 65536.0);
-            int dy = 65535 - FloorToInt((.5f - (fy0 - cy0)) * 65536.0);
-
-            // 'texel per pixel' steps
-            double scx = (iw - 1) / (r.right - r.left + 1);
-            double scy = (ih - 1) / (r.bottom - r.top + 1);
-            int sdx = FloorToInt(scx * 65536.0);
-            int sdy = FloorToInt(scy * 65536.0);
-
-            // fixed point corrected coordinate
-            cx0 = (cx0 << 16) + dx;
-            cy0 = (cy0 << 16) + dy;
-
-            if (cx0 < 0) {
-                cx0 += sdx;
-                ++r2.left;
-            }
-            if (cy0 < 0) {
-                cy0 += sdy;
-                ++r2.top;
-            }
-
-            // Cull subpixel sized particles
-            if ((r2.right <= r2.left) || (r2.bottom <= r2.top)) {
-                goto skippart;
-            }
-
-            // Prepare filter color
-            T2_PREP_MASK_COLOR
-
-            switch (g_line_blend_mode & 0xFF) {
-                case BLEND_REPLACE: {
-                    int64_t mmxxor = 0x00FF00FF00FF00FF;
-                    int tot = r2.right - r2.left;
-                    int* outp = &framebuffer[r2.top * (w + 1) + r2.left];
-                    for (int y = r2.top; y <= r2.bottom; ++y) {
-                        T2_SCALE_BLEND_ASM_ENTER(t2_scale_loop_rep)
-#ifdef _MSC_VER
-                        __asm {
-                            psrlw mm0, 8
-                            packuswb mm0, mm0
-                        }
-#else  // GCC
-                        "psrlw     %%mm0, 8\n\t"
-                        "packuswb  %%mm0, %%mm0\n\t"
-#endif
-                        T2_SCALE_BLEND_ASM_LEAVE(t2_scale_loop_rep)
-                        cy0 += sdy;
-                        outp += w + 1;
-                    }
-                    break;
+        const double fx0 = x0 * iw;
+        const double fy0 = y0 * ih;
+        int cx0 = RoundToInt(fx0);
+        int cy0 = RoundToInt(fy0);
+        const uint32_t dx =
+            65535u - uint32_t(FloorToInt((.5f - (fx0 - cx0)) * 65536.0));
+        const uint32_t dy =
+            65535u - uint32_t(FloorToInt((.5f - (fy0 - cy0)) * 65536.0));
+        const double scx = (iw - 1) / (r.right - r.left + 1);
+        const double scy = (ih - 1) / (r.bottom - r.top + 1);
+        const int sdx = FloorToInt(scx * 65536.0);
+        const int sdy = FloorToInt(scy * 65536.0);
+        cx0 = int32_t((uint32_t(cx0) << 16) + uint32_t(dx));
+        cy0 = int32_t((uint32_t(cy0) << 16) + uint32_t(dy));
+        if (cx0 < 0) {
+            cx0 = int32_t(uint32_t(cx0) + uint32_t(sdx));
+            ++r2.left;
+        }
+        if (cy0 < 0) {
+            cy0 = int32_t(uint32_t(cy0) + uint32_t(sdy));
+            ++r2.top;
+        }
+        if (r2.right <= r2.left || r2.bottom <= r2.top) {
+            return;
+        }
+        uint32_t cy = uint32_t(cy0);
+        for (int py = r2.top; py <= r2.bottom; ++py, cy += uint32_t(sdy)) {
+            uint32_t cx = uint32_t(cx0);
+            uint32_t* out = (uint32_t*)framebuffer + size_t(py) * stride + r2.left;
+            for (int px = r2.left; px <= r2.right; ++px, cx += uint32_t(sdx), ++out) {
+                if ((cx >> 16) >= unsigned(iw) || (cy >> 16) >= unsigned(ih)) {
+                    continue;
                 }
-
-                case BLEND_ADDITIVE: {
-                    int64_t mmxxor = 0x00FF00FF00FF00FF;
-                    int tot = r2.right - r2.left;
-                    int* outp = &framebuffer[r2.top * (w + 1) + r2.left];
-                    for (int y = r2.top; y <= r2.bottom; ++y) {
-                        T2_SCALE_BLEND_ASM_ENTER(t2_scale_loop_add)
-#ifdef _MSC_VER
-                        __asm {
-                            psrlw mm0, 8
-                            packuswb mm0, mm0
-
-                                // save
-                            paddusb mm0, qword ptr [edi]
-                        }
-#else  // GCC
-                        "psrlw      %%mm0, 8\n\t"
-                        "packuswb   %%mm0, %%mm0\n\t"
-                        "paddusb    %%mm0, qword ptr [%%edi]\n\t"
-#endif
-                        T2_SCALE_BLEND_ASM_LEAVE(t2_scale_loop_add)
-                        cy0 += sdy;
-                        outp += w + 1;
-                    }
-                    break;
-                }
-
-                case BLEND_MAXIMUM: {
-                    int signmask = 0x808080;
-                    T2_SCALE_MINMAX_SIGNMASK
-                    int64_t mmxxor = 0x00FF00FF00FF00FF;
-                    int tot = r2.right - r2.left;
-                    int* outp = &framebuffer[r2.top * (w + 1) + r2.left];
-                    for (int y = r2.top; y <= r2.bottom; ++y) {
-                        T2_SCALE_BLEND_ASM_ENTER(t2_scale_loop_max)
-#ifdef _MSC_VER
-                        __asm {
-                            // movd mm6, signmask;
-                            psrlw mm0, 8
-                            packuswb mm0, mm0
-
-                                // save
-                            movd mm1, dword ptr [edi]
-                            pxor mm0, mm6
-                            mov eax, 0xFFFFFF
-                            pxor mm1, mm6
-                            movd mm5, eax
-                            movq mm2, mm1
-                            pcmpgtb mm2, mm0
-                            movq mm3, mm2
-                            pxor mm3, mm5
-                            pxor mm5, mm5
-                            pand mm0, mm3
-                            pand mm1, mm2
-                            por mm0, mm1
-                            pxor mm0, mm6
-                        }
-#else  // GCC
-                        /*"movd      %%mm6, %[signmask]\n\t"*/
-                        "psrlw     %%mm0, 8\n\t"
-                        "packuswb  %%mm0, %%mm0\n\t"
-
-                        // save
-                        "movd      %%mm1, dword ptr [%%edi]\n\t"
-                        "pxor      %%mm0, %%mm6\n\t"
-                        "mov       %%eax, 0xFFFFFF\n\t"
-                        "pxor      %%mm1, %%mm6\n\t"
-                        "movd      %%mm5, %%eax\n\t"
-                        "movq      %%mm2, %%mm1\n\t"
-                        "pcmpgtb   %%mm2, %%mm0\n\t"
-                        "movq      %%mm3, %%mm2\n\t"
-                        "pxor      %%mm3, %%mm5\n\t"
-                        "pxor      %%mm5, %%mm5\n\t"
-                        "pand      %%mm0, %%mm3\n\t"
-                        "pand      %%mm1, %%mm2\n\t"
-                        "por       %%mm0, %%mm1\n\t"
-                        "pxor      %%mm0, %%mm6\n\t"
-#endif
-                        T2_SCALE_BLEND_ASM_LEAVE(t2_scale_loop_max)
-                        cy0 += sdy;
-                        outp += w + 1;
-                    }
-                    break;
-                }
-
-                case BLEND_5050: {
-                    int64_t mmxxor = 0x00FF00FF00FF00FF;
-                    int tot = r2.right - r2.left;
-                    int* outp = &framebuffer[r2.top * (w + 1) + r2.left];
-                    for (int y = r2.top; y <= r2.bottom; ++y) {
-                        T2_SCALE_BLEND_ASM_ENTER(t2_scale_loop_50)
-#ifdef _MSC_VER
-                        __asm {
-
-                            // save
-                            movd mm1, dword ptr [edi]
-                            psrlw mm0, 8
-                            punpcklbw mm1, mm5
-                            paddusw mm0, mm1
-                            psrlw mm0, 1
-                            packuswb mm0, mm0
-                        }
-#else  // GCC
-                        "movd       %%mm1, dword ptr [%%edi]\n\t"
-                        "psrlw      %%mm0, 8\n\t"
-                        "punpcklbw  %%mm1, %%mm5\n\t"
-                        "paddusw    %%mm0, %%mm1\n\t"
-                        "psrlw      %%mm0, 1\n\t"
-                        "packuswb   %%mm0, %%mm0\n\t"
-#endif
-                        T2_SCALE_BLEND_ASM_LEAVE(t2_scale_loop_50)
-                        cy0 += sdy;
-                        outp += w + 1;
-                    }
-                    break;
-                }
-
-                case BLEND_SUB1: {
-                    int64_t mmxxor = 0x00FF00FF00FF00FF;
-                    int tot = r2.right - r2.left;
-                    int* outp = &framebuffer[r2.top * (w + 1) + r2.left];
-                    for (int y = r2.top; y <= r2.bottom; ++y) {
-                        T2_SCALE_BLEND_ASM_ENTER(t2_scale_loop_sub1)
-#ifdef _MSC_VER
-                        __asm {
-                            psrlw mm0, 8
-                            packuswb mm0, mm0
-
-                                // save
-                            movd mm1, dword ptr [edi]
-                            psubusb mm1, mm0
-                            movq mm0, mm1
-                        }
-#else  // GCC
-                        "psrlw %%mm0, 8\n\t"
-                        "packuswb %%mm0, %%mm0\n\t"
-
-                        // save
-                        "movd %%mm1, dword ptr [%%edi]\n\t"
-                        "psubusb %%mm1, %%mm0\n\t"
-                        "movq %%mm0, %%mm1\n\t"
-#endif
-                        T2_SCALE_BLEND_ASM_LEAVE(t2_scale_loop_sub1)
-                        cy0 += sdy;
-                        outp += w + 1;
-                    }
-                    break;
-                }
-
-                case BLEND_SUB2: {
-                    int64_t mmxxor = 0x00FF00FF00FF00FF;
-                    int tot = r2.right - r2.left;
-                    int* outp = &framebuffer[r2.top * (w + 1) + r2.left];
-                    for (int y = r2.top; y <= r2.bottom; ++y) {
-                        T2_SCALE_BLEND_ASM_ENTER(t2_scale_loop_sub2)
-#ifdef _MSC_VER
-                        __asm {
-                            psrlw mm0, 8
-                            packuswb mm0, mm0
-
-                                // save
-                            psubusb mm0, qword ptr [edi]
-                        }
-#else  // GCC
-                        "psrlw %%mm0, 8\n\t"
-                        "packuswb %%mm0, %%mm0\n\t"
-
-                        // save
-                        "psubusb %%mm0, qword ptr [%%edi]\n\t"
-#endif
-                        T2_SCALE_BLEND_ASM_LEAVE(t2_scale_loop_sub2)
-                        cy0 += sdy;
-                        outp += w + 1;
-                    }
-                    break;
-                }
-
-                case BLEND_MULTIPLY: {
-                    int64_t mmxxor = 0x00FF00FF00FF00FF;
-                    int tot = r2.right - r2.left;
-                    int* outp = &framebuffer[r2.top * (w + 1) + r2.left];
-                    for (int y = r2.top; y <= r2.bottom; ++y) {
-                        T2_SCALE_BLEND_ASM_ENTER(t2_scale_loop_mul)
-#ifdef _MSC_VER
-                        __asm {
-                            psrlw mm0, 8
-
-                            // save
-                            movd mm1, dword ptr [edi]
-                            punpcklbw mm1, mm5
-                            pmullw mm1, mm0
-                            psrlw mm1, 8
-                            packuswb mm1, mm1
-                            movq mm0, mm1
-                        }
-#else  // GCC
-                        "psrlw %%mm0, 8\n\t"
-
-                        // save
-                        "movd %%mm1, dword ptr [%%edi]\n\t"
-                        "punpcklbw %%mm1, %%mm5\n\t"
-                        "pmullw %%mm1, %%mm0\n\t"
-                        "psrlw %%mm1, 8\n\t"
-                        "packuswb %%mm1, %%mm1\n\t"
-                        "movq %%mm0, %%mm1\n\t"
-#endif
-                        T2_SCALE_BLEND_ASM_LEAVE(t2_scale_loop_mul)
-                        cy0 += sdy;
-                        outp += w + 1;
-                    }
-                    break;
-                }
-
-                case BLEND_ADJUSTABLE: {
-                    int64_t alphavalue = 0x0;
-                    int64_t* alpha = &alphavalue;
-                    int t = (g_line_blend_mode & 0xFF00) >> 8;
-                    int64_t mmxxor = 0x00FF00FF00FF00FF;
-                    T2_SCALE_BLEND_AND_STORE_ALPHA
-                    int tot = r2.right - r2.left;
-                    int* outp = &framebuffer[r2.top * (w + 1) + r2.left];
-                    for (int y = r2.top; y <= r2.bottom; ++y) {
-                        T2_SCALE_BLEND_ASM_ENTER(t2_scale_loop_adj)
-#ifdef _MSC_VER
-                        __asm {
-                            psrlw mm0, 8
-
-                            // Merged filter/alpha
-                            // save
-                            movd mm1, dword ptr [edi]
-                            punpcklbw mm1, mm5
-                            pmullw mm1, mm6
-                            psrlw mm1, 8
-                            pmullw mm0, alpha
-                            psrlw mm0, 8
-                            paddusw mm0, mm1
-                            packuswb mm0, mm0
-                        }
-#else  // GCC
-                        "psrlw      %%mm0, 8\n\t"
-
-                        // Merged filter/alpha
-                        // save
-                        "movd       %%mm1, dword ptr [%%edi]\n\t"
-                        "punpcklbw  %%mm1, %%mm5\n\t"
-                        "pmullw     %%mm1, %%mm6\n\t"
-                        "psrlw      %%mm1, 8\n\t"
-                        "pmullw     %%mm0, qword ptr %[alpha]\n\t"
-                        "psrlw      %%mm0, 8\n\t"
-                        "paddusw    %%mm0, %%mm1\n\t"
-                        "packuswb   %%mm0, %%mm0\n\t"
-#endif
-                        T2_SCALE_BLEND_ASM_LEAVE(t2_scale_loop_adj, ASM_M_ARG(alpha))
-                        cy0 += sdy;
-                        outp += w + 1;
-                    }
-                    break;
-                }
-
-                case BLEND_XOR: {
-                    int64_t mmxxor = 0x00FF00FF00FF00FF;
-                    int tot = r2.right - r2.left;
-                    int* outp = &framebuffer[r2.top * (w + 1) + r2.left];
-                    for (int y = r2.top; y <= r2.bottom; ++y) {
-                        T2_SCALE_BLEND_ASM_ENTER(t2_scale_loop_xor)
-#ifdef _MSC_VER
-                        __asm {
-                            psrlw mm0, 8
-                            packuswb mm0, mm0
-                            pxor mm0, qword ptr [edi]
-                        }
-#else  // GCC
-                        "psrlw  %%mm0, 8\n\t"
-                        "packuswb %%mm0, %%mm0\n\t"
-                        "pxor   %%mm0, qword ptr [%%edi]\n\t"
-#endif
-                        T2_SCALE_BLEND_ASM_LEAVE(t2_scale_loop_xor)
-                        cy0 += sdy;
-                        outp += w + 1;
-                    }
-                    break;
-                }
-
-                case BLEND_MINIMUM: {
-                    int signmask = 0x808080;
-                    int64_t mmxxor = 0x00FF00FF00FF00FF;
-                    int tot = r2.right - r2.left;
-                    int* outp = &framebuffer[r2.top * (w + 1) + r2.left];
-                    for (int y = r2.top; y <= r2.bottom; ++y) {
-                        T2_SCALE_BLEND_ASM_ENTER(t2_scale_loop_min)
-#ifdef _MSC_VER
-                        __asm {
-                            movd mm6, signmask
-                            psrlw mm0, 8
-                            packuswb mm0, mm0
-
-                                // save
-                            movd mm1, dword ptr [edi]
-                            pxor mm0, mm6
-                            mov eax, 0xFFFFFF
-                            pxor mm1, mm6
-                            movd mm5, eax
-                            movq mm2, mm1
-                            pcmpgtb mm2, mm0
-                            movq mm3, mm2
-                            pxor mm3, mm5
-                            pxor mm5, mm5
-                            pand mm0, mm2
-                            pand mm1, mm3
-                            por mm0, mm1
-                            pxor mm0, mm6
-                        }
-#else  // GCC
-                        "movd      %%mm6, %[signmask]\n\t"
-                        "psrlw     %%mm0, 8\n\t"
-                        "packuswb  %%mm0, %%mm0\n\t"
-
-                        // save
-                        "movd      %%mm1, dword ptr [%%edi]\n\t"
-                        "pxor      %%mm0, %%mm6\n\t"
-                        "mov       %%eax, 0xFFFFFF\n\t"
-                        "pxor      %%mm1, %%mm6\n\t"
-                        "movd      %%mm5, %%eax\n\t"
-                        "movq      %%mm2, %%mm1\n\t"
-                        "pcmpgtb   %%mm2, %%mm0\n\t"
-                        "movq      %%mm3, %%mm2\n\t"
-                        "pxor      %%mm3, %%mm5\n\t"
-                        "pxor      %%mm5, %%mm5\n\t"
-                        "pand      %%mm0, %%mm2\n\t"
-                        "pand      %%mm1, %%mm3\n\t"
-                        "por       %%mm0, %%mm1\n\t"
-                        "pxor      %%mm0, %%mm6\n\t"
-#endif
-                        T2_SCALE_BLEND_ASM_LEAVE(t2_scale_loop_min, ASM_M_ARG(signmask))
-                        cy0 += sdy;
-                        outp += w + 1;
-                    }
-                    break;
-                }
+                const uint32_t* in = texture + size_t(cy >> 16) * this->iw + (cx >> 16);
+                const uint32_t sample = texer2_sample(in, this->iw, cx >> 8, cy >> 8);
+                *out = texer2_blend(sample, *out, color, mode, alpha, true, true);
             }
         }
     } else {
-        /***************************************************************************/
-        /***************************************************************************/
-        /*   Non-scaling renderer                                                  */
-        /***************************************************************************/
-        /***************************************************************************/
-
         RECTi r;
-        // Determine exact position, original size
-        r.left = (RoundToInt((x * .5f + .5f) * w) - iw / 2);
-        r.top = (RoundToInt((y * .5f + .5f) * h) - ih / 2);
+        r.left = int64_t(RoundToInt((x * .5f + .5f) * w)) - iw / 2;
+        r.top = int64_t(RoundToInt((y * .5f + .5f) * h)) - ih / 2;
         r.right = r.left + iw - 1;
         r.bottom = r.top + ih - 1;
-
-        RECTi r2;
-        memcpy(&r2, &r, sizeof(RECTi));
-
-        // Visiblity culling
-        if ((r2.right < 0) || (r2.left > w) || (r2.bottom < 0) || (r2.top > h)) {
-            goto skippart;
+        RECTi r2 = r;
+        if (r2.right < 0 || r2.left > w || r2.bottom < 0 || r2.top > h) {
+            return;
         }
-
-        // Window edge clipping
         if (r.left < 0) {
-            x0 = -((double)r.left) / (double)(r.right - r.left);
+            x0 = -double(r.left) / (r.right - r.left);
             r2.left = 0;
         }
         if (r.top < 0) {
-            y0 = -((double)r.top) / (double)(r.bottom - r.top);
+            y0 = -double(r.top) / (r.bottom - r.top);
             r2.top = 0;
         }
         if (r.right > w) {
@@ -753,834 +373,28 @@ void E_Texer2::DrawParticle(int* framebuffer,
         if (r.bottom > h) {
             r2.bottom = h;
         }
-
-        if ((r2.right <= r2.left) || (r2.bottom <= r2.top)) {
-            goto skippart;
+        if (r2.right <= r2.left || r2.bottom <= r2.top) {
+            return;
         }
-
-        int cx0 = RoundToInt(x0 * iw);
-        int cy0 = RoundToInt(y0 * ih);
-
-        int ty = cy0;
-
-        if (this->config.colorize) {
-            // Second easiest path, masking, but no scaling
-            T2_PREP_MASK_COLOR
-            switch (g_line_blend_mode & 0xFF) {
-                case BLEND_REPLACE: {
-                    T2_NONSCALE_PUSH_ESI_EDI
-                    for (int y = r2.top; y <= r2.bottom; ++y) {
-                        int* outp = &framebuffer[y * (w + 1) + r2.left];
-                        pixel_rgb0_8* inp = &texture[ty * (iw + 1) + cx0];
-                        int tot = (r2.right - r2.left);
-                        T2_NONSCALE_BLEND_ASM_ENTER(t2_nonscale_mask_loop_rep)
-#ifdef _MSC_VER
-                        __asm {
-                            movd mm0, dword ptr [esi]
-
-                            punpcklbw mm0, mm5
-                            pmullw mm0, mm7
-                            psrlw mm0, 8
-                            packuswb mm0, mm0
-
-                            movd dword ptr [edi], mm0
-                        }
-#else  // GCC
-                        "movd       %%mm0, dword ptr [%%esi]\n\t"
-
-                            "punpcklbw  %%mm0, %%mm5\n\t"
-                            "pmullw     %%mm0, %%mm7\n\t"
-                            "psrlw      %%mm0, 8\n\t"
-                            "packuswb   %%mm0, %%mm0\n\t"
-
-                            "movd       dword ptr [%%edi], %%mm0\n\t"
-#endif
-                        T2_NONSCALE_BLEND_ASM_LEAVE(t2_nonscale_mask_loop_rep)
-                        ++ty;
-                    }
-                    T2_NONSCALE_POP_EDI_ESI
-                    break;
-                }
-
-                case BLEND_ADDITIVE: {
-                    T2_NONSCALE_PUSH_ESI_EDI
-                    for (int y = r2.top; y <= r2.bottom; ++y) {
-                        int* outp = &framebuffer[y * (w + 1) + r2.left];
-                        pixel_rgb0_8* inp = &texture[ty * (iw + 1) + cx0];
-                        int tot = (r2.right - r2.left);
-                        T2_NONSCALE_BLEND_ASM_ENTER(t2_nonscale_mask_loop_add)
-#ifdef _MSC_VER
-                        __asm {
-                            movd mm0, dword ptr [edi]
-                            movd mm1, dword ptr [esi]
-
-                            punpcklbw mm1, mm5
-                            pmullw mm1, mm7
-                            psrlw mm1, 8
-                            packuswb mm1, mm1
-
-                            paddusb mm0, mm1
-                            movd dword ptr [edi], mm0
-                        }
-#else  // GCC
-                        "movd       %%mm0, dword ptr [%%edi]\n\t"
-                            "movd       %%mm1, dword ptr [%%esi]\n\t"
-
-                            "punpcklbw  %%mm1, %%mm5\n\t"
-                            "pmullw     %%mm1, %%mm7\n\t"
-                            "psrlw      %%mm1, 8\n\t"
-                            "packuswb   %%mm1, %%mm1\n\t"
-
-                            "paddusb    %%mm0, %%mm1\n\t"
-                            "movd       dword ptr [%%edi], %%mm0\n\t"
-#endif
-                        T2_NONSCALE_BLEND_ASM_LEAVE(t2_nonscale_mask_loop_add)
-                        ++ty;
-                    }
-                    T2_NONSCALE_POP_EDI_ESI
-                    break;
-                }
-
-                case BLEND_MAXIMUM: {
-                    int maxmask = 0xFFFFFF;   // -> mm4
-                    int signmask = 0x808080;  // -> mm6
-                    T2_NONSCALE_PUSH_ESI_EDI
-                    T2_NONSCALE_MINMAX_MASKS
-                    for (int y = r2.top; y <= r2.bottom; ++y) {
-                        int* outp = &framebuffer[y * (w + 1) + r2.left];
-                        pixel_rgb0_8* inp = &texture[ty * (iw + 1) + cx0];
-                        int tot = (r2.right - r2.left);
-                        T2_NONSCALE_BLEND_ASM_ENTER(t2_nonscale_mask_loop_max)
-#ifdef _MSC_VER
-                        __asm {
-                            movd mm0, dword ptr [edi]
-                            movd mm1, dword ptr [esi]
-
-                            punpcklbw mm1, mm5
-                            pmullw mm1, mm7
-                            psrlw mm1, 8
-                            packuswb mm1, mm1
-
-                            pxor mm0, mm6
-                            pxor mm1, mm6
-                            movq mm2, mm1
-                            pcmpgtb mm2, mm0
-                            movq mm3, mm2
-                            pxor mm3, mm4
-                            pand mm0, mm3
-                            pand mm1, mm2
-                            por mm0, mm1
-                            pxor mm0, mm6
-                            movd dword ptr [edi], mm0
-                        }
-#else  // GCC
-                        "movd       %%mm0, dword ptr [%%edi]\n\t"
-                            "movd       %%mm1, dword ptr [%%esi]\n\t"
-
-                            "punpcklbw  %%mm1, %%mm5\n\t"
-                            "pmullw     %%mm1, %%mm7\n\t"
-                            "psrlw      %%mm1, 8\n\t"
-                            "packuswb   %%mm1, %%mm1\n\t"
-
-                            "pxor       %%mm0, %%mm6\n\t"
-                            "pxor       %%mm1, %%mm6\n\t"
-                            "movq       %%mm2, %%mm1\n\t"
-                            "pcmpgtb    %%mm2, %%mm0\n\t"
-                            "movq       %%mm3, %%mm2\n\t"
-                            "pxor       %%mm3, %%mm4\n\t"
-                            "pand       %%mm0, %%mm3\n\t"
-                            "pand       %%mm1, %%mm2\n\t"
-                            "por        %%mm0, %%mm1\n\t"
-                            "pxor       %%mm0, %%mm6\n\t"
-                            "movd       dword ptr [%%edi], %%mm0\n\t"
-#endif
-                        T2_NONSCALE_BLEND_ASM_LEAVE(t2_nonscale_mask_loop_max)
-                        ++ty;
-                    }
-                    T2_NONSCALE_POP_EDI_ESI
-                    break;
-                }
-
-                case BLEND_5050: {
-                    T2_NONSCALE_PUSH_ESI_EDI
-                    for (int y = r2.top; y <= r2.bottom; ++y) {
-                        int* outp = &framebuffer[y * (w + 1) + r2.left];
-                        pixel_rgb0_8* inp = &texture[ty * (iw + 1) + cx0];
-                        int tot = (r2.right - r2.left);
-                        T2_NONSCALE_BLEND_ASM_ENTER(t2_nonscale_mask_loop_50)
-#ifdef _MSC_VER
-                        __asm {
-                            movd mm0, dword ptr [edi]
-                            movd mm1, dword ptr [esi]
-
-                            punpcklbw mm1, mm5
-                            pmullw mm1, mm7
-                            psrlw mm1, 8
-                            packuswb mm1, mm1
-
-                            punpcklbw mm0, mm5
-                            punpcklbw mm1, mm5
-                            paddusw mm0, mm1
-                            psrlw mm0, 1
-                            packuswb mm0, mm0
-                            movd dword ptr [edi], mm0
-                        }
-#else  // GCC
-                        "movd       %%mm0, dword ptr [%%edi]\n\t"
-                            "movd       %%mm1, dword ptr [%%esi]\n\t"
-
-                            "punpcklbw  %%mm1, %%mm5\n\t"
-                            "pmullw     %%mm1, %%mm7\n\t"
-                            "psrlw      %%mm1, 8\n\t"
-                            "packuswb   %%mm1, %%mm1\n\t"
-
-                            "punpcklbw  %%mm0, %%mm5\n\t"
-                            "punpcklbw  %%mm1, %%mm5\n\t"
-                            "paddusw    %%mm0, %%mm1\n\t"
-                            "psrlw      %%mm0, 1\n\t"
-                            "packuswb   %%mm0, %%mm0\n\t"
-                            "movd       dword ptr [%%edi], %%mm0\n\t"
-#endif
-                        T2_NONSCALE_BLEND_ASM_LEAVE(t2_nonscale_mask_loop_50)
-                        ++ty;
-                    }
-                    T2_NONSCALE_POP_EDI_ESI
-                    break;
-                }
-
-                case BLEND_SUB1: {
-                    T2_NONSCALE_PUSH_ESI_EDI
-                    for (int y = r2.top; y <= r2.bottom; ++y) {
-                        int* outp = &framebuffer[y * (w + 1) + r2.left];
-                        pixel_rgb0_8* inp = &texture[ty * (iw + 1) + cx0];
-                        int tot = (r2.right - r2.left);
-                        T2_NONSCALE_BLEND_ASM_ENTER(t2_nonscale_mask_loop_sub1)
-#ifdef _MSC_VER
-                        __asm {
-                            movd mm0, dword ptr [edi]
-                            movd mm1, dword ptr [esi]
-
-                            punpcklbw mm1, mm5
-                            pmullw mm1, mm7
-                            psrlw mm1, 8
-                            packuswb mm1, mm1
-
-                            psubusb mm0, mm1
-                            movd dword ptr [edi], mm0
-                        }
-#else  // GCC
-                        "movd       %%mm0, dword ptr [%%edi]\n\t"
-                            "movd       %%mm1, dword ptr [%%esi]\n\t"
-
-                            "punpcklbw  %%mm1, %%mm5\n\t"
-                            "pmullw     %%mm1, %%mm7\n\t"
-                            "psrlw      %%mm1, 8\n\t"
-                            "packuswb   %%mm1, %%mm1\n\t"
-
-                            "psubusb    %%mm0, %%mm1\n\t"
-                            "movd       dword ptr [%%edi], %%mm0\n\t"
-#endif
-                        T2_NONSCALE_BLEND_ASM_LEAVE(t2_nonscale_mask_loop_sub1)
-                        ++ty;
-                    }
-                    T2_NONSCALE_POP_EDI_ESI
-                    break;
-                }
-
-                case BLEND_SUB2: {
-                    T2_NONSCALE_PUSH_ESI_EDI
-                    for (int y = r2.top; y <= r2.bottom; ++y) {
-                        int* outp = &framebuffer[y * (w + 1) + r2.left];
-                        pixel_rgb0_8* inp = &texture[ty * (iw + 1) + cx0];
-                        int tot = (r2.right - r2.left);
-                        T2_NONSCALE_BLEND_ASM_ENTER(t2_nonscale_mask_loop_sub2)
-#ifdef _MSC_VER
-                        __asm {
-                            movd mm0, dword ptr [esi]
-
-                            punpcklbw mm0, mm5
-                            pmullw mm0, mm7
-                            psrlw mm0, 8
-                            packuswb mm0, mm0
-
-                            psubusb mm0, qword ptr [edi]
-                            movd dword ptr [edi], mm0
-                        }
-#else  // GCC
-                        "movd       %%mm0, dword ptr [%%esi]\n\t"
-
-                            "punpcklbw  %%mm0, %%mm5\n\t"
-                            "pmullw     %%mm0, %%mm7\n\t"
-                            "psrlw      %%mm0, 8\n\t"
-                            "packuswb   %%mm0, %%mm0\n\t"
-
-                            "psubusb    %%mm0, qword ptr [%%edi]\n\t"
-                            "movd       dword ptr [%%edi], %%mm0\n\t"
-#endif
-                        T2_NONSCALE_BLEND_ASM_LEAVE(t2_nonscale_mask_loop_sub2)
-                        ++ty;
-                    }
-                    T2_NONSCALE_POP_EDI_ESI
-                    break;
-                }
-
-                case BLEND_MULTIPLY: {
-                    T2_NONSCALE_PUSH_ESI_EDI
-                    for (int y = r2.top; y <= r2.bottom; ++y) {
-                        int* outp = &framebuffer[y * (w + 1) + r2.left];
-                        pixel_rgb0_8* inp = &texture[ty * (iw + 1) + cx0];
-                        int tot = (r2.right - r2.left);
-                        T2_NONSCALE_BLEND_ASM_ENTER(t2_nonscale_mask_loop_mul)
-#ifdef _MSC_VER
-                        __asm {
-                            movd mm0, dword ptr [edi]
-                            movd mm1, dword ptr [esi]
-
-                            punpcklbw mm0, mm5
-                            punpcklbw mm1, mm5
-                            pmullw mm0, mm1
-                            psrlw mm0, 8
-                            // Merged filter/mul
-                            pmullw mm0, mm7
-                            psrlw mm0, 8
-                            packuswb mm0, mm0
-                            movd dword ptr [edi], mm0
-                        }
-#else  // GCC
-                        "movd       %%mm0, dword ptr [%%edi]\n\t"
-                            "movd       %%mm1, dword ptr [%%esi]\n\t"
-                            "punpcklbw  %%mm0, %%mm5\n\t"
-                            "punpcklbw  %%mm1, %%mm5\n\t"
-                            "pmullw     %%mm0, %%mm1\n\t"
-                            "psrlw      %%mm0, 8\n\t"
-                            // Merged filter/mul
-                            "pmullw     %%mm0, %%mm7\n\t"
-                            "psrlw      %%mm0, 8\n\t"
-                            "packuswb   %%mm0, %%mm0\n\t"
-                            "movd       dword ptr [%%edi], %%mm0\n\t"
-#endif
-                        T2_NONSCALE_BLEND_ASM_LEAVE(t2_nonscale_mask_loop_mul)
-                        ++ty;
-                    }
-                    T2_NONSCALE_POP_EDI_ESI
-                    break;
-                }
-
-                case BLEND_ADJUSTABLE: {
-                    int64_t alphavalue = 0x0;
-                    int64_t* alpha = &alphavalue;
-                    // TODO [bugfix]: shouldn't salpha be 255, not 256?
-                    // it's used to calculate 256 - alpha, and if max_alpha = 255,
-                    // then...
-                    int64_t salpha = 0x0100010001000100;
-                    int t = (g_line_blend_mode & 0xFF00) >> 8;
-                    T2_NONSCALE_BLEND_AND_STORE_ALPHA
-                    T2_NONSCALE_PUSH_ESI_EDI
-                    for (int y = r2.top; y <= r2.bottom; ++y) {
-                        int* outp = &framebuffer[y * (w + 1) + r2.left];
-                        pixel_rgb0_8* inp = &texture[ty * (iw + 1) + cx0];
-                        int tot = (r2.right - r2.left);
-                        T2_NONSCALE_BLEND_ASM_ENTER(t2_nonscale_mask_loop_adj)
-#ifdef _MSC_VER
-                        __asm {
-                            movd mm0, dword ptr [edi]
-                            movd mm1, dword ptr [esi]
-
-                            punpcklbw mm0, mm5
-                            punpcklbw mm1, mm5
-                                // Merged filter/alpha
-                            pmullw    mm1, mm7
-                            psrlw     mm1, 8
-
-                            pmullw    mm0, mm6;  // * alph
-                            pmullw    mm1, mm3;  // * 256 - alph
-
-                            paddusw   mm0, mm1
-                            psrlw     mm0, 8
-                            packuswb  mm0, mm0
-                            movd dword ptr [edi], mm0
-                        }
-#else  // GCC
-                        "movd       %%mm0, dword ptr [%%edi]\n\t"
-                            "movd       %%mm1, dword ptr [%%esi]\n\t"
-
-                            "punpcklbw  %%mm0, %%mm5\n\t"
-                            "punpcklbw  %%mm1, %%mm5\n\t"
-                            // Merged filter/alpha
-                            "pmullw     %%mm1, %%mm7\n\t"
-                            "psrlw      %%mm1, 8\n\t"
-
-                            "pmullw     %%mm0, %%mm6\n\t" // * alpha
-                            "pmullw     %%mm1, %%mm3\n\t" // * 256 - alpha
-
-                            "paddusw    %%mm0, %%mm1\n\t"
-                            "psrlw      %%mm0, 8\n\t"
-                            "packuswb   %%mm0, %%mm0\n\t"
-                            "movd       dword ptr [%%edi], %%mm0\n\t"
-#endif
-                        T2_NONSCALE_BLEND_ASM_LEAVE(t2_nonscale_mask_loop_adj)
-                        ++ty;
-                    }
-                    T2_NONSCALE_POP_EDI_ESI
-                    break;
-                }
-
-                case BLEND_XOR: {
-                    T2_NONSCALE_PUSH_ESI_EDI
-                    for (int y = r2.top; y <= r2.bottom; ++y) {
-                        int* outp = &framebuffer[y * (w + 1) + r2.left];
-                        pixel_rgb0_8* inp = &texture[ty * (iw + 1) + cx0];
-                        int tot = (r2.right - r2.left);
-                        T2_NONSCALE_BLEND_ASM_ENTER(t2_nonscale_mask_loop_xor)
-#ifdef _MSC_VER
-                        __asm {
-                            movd mm0, dword ptr [edi]
-                            movd mm1, dword ptr [esi]
-
-                            punpcklbw mm1, mm5
-                            pmullw mm1, mm7
-                            psrlw mm1, 8
-                            packuswb mm1, mm1
-
-                            pxor mm0, mm1
-                            movd dword ptr [edi], mm0
-                        }
-#else  // GCC
-                        "movd       %%mm0, dword ptr [%%edi]\n\t"
-                            "movd       %%mm1, dword ptr [%%esi]\n\t"
-
-                            "punpcklbw  %%mm1, %%mm5\n\t"
-                            "pmullw     %%mm1, %%mm7\n\t"
-                            "psrlw      %%mm1, 8\n\t"
-                            "packuswb   %%mm1, %%mm1\n\t"
-
-                            "pxor       %%mm0, %%mm1\n\t"
-                            "movd       dword ptr [%%edi], %%mm0\n\t"
-#endif
-                        T2_NONSCALE_BLEND_ASM_LEAVE(t2_nonscale_mask_loop_xor)
-                        ++ty;
-                    }
-                    T2_NONSCALE_POP_EDI_ESI
-                    break;
-                }
-
-                case BLEND_MINIMUM: {
-                    int maxmask = 0xFFFFFF;
-                    int signmask = 0x808080;
-                    T2_NONSCALE_PUSH_ESI_EDI
-                    T2_NONSCALE_MINMAX_MASKS
-                    for (int y = r2.top; y <= r2.bottom; ++y) {
-                        int* outp = &framebuffer[y * (w + 1) + r2.left];
-                        pixel_rgb0_8* inp = &texture[ty * (iw + 1) + cx0];
-                        int tot = (r2.right - r2.left);
-                        T2_NONSCALE_BLEND_ASM_ENTER(t2_nonscale_mask_loop_min)
-#ifdef _MSC_VER
-                        __asm {
-                            movd mm0, dword ptr [edi]
-                            movd mm1, dword ptr [esi]
-
-                            punpcklbw mm1, mm5
-                            pmullw mm1, mm7
-                            psrlw mm1, 8
-                            packuswb mm1, mm1
-
-                            pxor mm0, mm6
-                            pxor mm1, mm6
-                            movq mm2, mm1
-                            pcmpgtb mm2, mm0
-                            movq mm3, mm2
-                            pxor mm3, mm4
-                            pand mm0, mm2
-                            pand mm1, mm3
-                            por mm0, mm1
-                            pxor mm0, mm6
-                            movd dword ptr [edi], mm0
-                        }
-#else  // GCC
-                        "movd       %%mm0, dword ptr [%%edi]\n\t"
-                            "movd       %%mm1, dword ptr [%%esi]\n\t"
-
-                            "punpcklbw  %%mm1, %%mm5\n\t"
-                            "pmullw     %%mm1, %%mm7\n\t"
-                            "psrlw      %%mm1, 8\n\t"
-                            "packuswb   %%mm1, %%mm1\n\t"
-
-                            "pxor       %%mm0, %%mm6\n\t"
-                            "pxor       %%mm1, %%mm6\n\t"
-                            "movq       %%mm2, %%mm1\n\t"
-                            "pcmpgtb    %%mm2, %%mm0\n\t"
-                            "movq       %%mm3, %%mm2\n\t"
-                            "pxor       %%mm3, %%mm4\n\t"
-                            "pand       %%mm0, %%mm2\n\t"
-                            "pand       %%mm1, %%mm3\n\t"
-                            "por        %%mm0, %%mm1\n\t"
-                            "pxor       %%mm0, %%mm6\n\t"
-                            "movd       dword ptr [%%edi], %%mm0\n\t"
-#endif
-                        T2_NONSCALE_BLEND_ASM_LEAVE(t2_nonscale_mask_loop_min)
-                        ++ty;
-                    }
-                    T2_NONSCALE_POP_EDI_ESI
-                    break;
-                }
+        const int cx0 = RoundToInt(x0 * iw);
+        int ty = RoundToInt(y0 * ih);
+        const size_t count = size_t(r2.right - r2.left) + 1;
+        if (cx0 < 0 || size_t(cx0) + count > size_t(this->iw)) {
+            return;
+        }
+        for (int py = r2.top; py <= r2.bottom; ++py, ++ty) {
+            if (ty < 0 || ty >= this->ih) {
+                continue;
             }
-        } else {
-            // Most basic path, no scaling or masking
-            T2_ZERO_MM5
-            switch (g_line_blend_mode & 0xFF) {
-                case BLEND_REPLACE: {
-                    // the push order was reversed (edi, esi) in the original code here
-                    // (and only here) -- i assume that was not intentional...
-                    T2_NONSCALE_PUSH_ESI_EDI
-                    for (int y = r2.top; y <= r2.bottom; ++y) {
-                        int* outp = &framebuffer[y * (w + 1) + r2.left];
-                        pixel_rgb0_8* inp = &texture[ty * (iw + 1) + cx0];
-                        int tot = (r2.right - r2.left);
-                        T2_NONSCALE_BLEND_ASM_ENTER(t2_nonscale_nonmask_loop_rep)
-#ifdef _MSC_VER
-                        __asm {
-                            movd mm0, dword ptr [esi]
-                            movd dword ptr [edi], mm0
-                        }
-#else  // GCC
-                        "movd  %%mm0, dword ptr [%%esi]\n\t"
-                            "movd  dword ptr [%%edi], %%mm0\n\t"
-#endif
-                        T2_NONSCALE_BLEND_ASM_LEAVE(t2_nonscale_nonmask_loop_rep)
-                        ++ty;
-                    }
-                    T2_NONSCALE_POP_EDI_ESI
-                    break;
-                }
-
-                case BLEND_ADDITIVE: {
-                    T2_NONSCALE_PUSH_ESI_EDI
-                    for (int y = r2.top; y <= r2.bottom; ++y) {
-                        int* outp = &framebuffer[y * (w + 1) + r2.left];
-                        pixel_rgb0_8* inp = &texture[ty * (iw + 1) + cx0];
-                        int tot = (r2.right - r2.left);
-                        T2_NONSCALE_BLEND_ASM_ENTER(t2_nonscale_nonmask_loop_add)
-#ifdef _MSC_VER
-                        __asm {
-                            movd mm0, dword ptr [edi]
-                            paddusb mm0, qword ptr [esi]
-                            movd dword ptr [edi], mm0
-                        }
-#else  // GCC
-                        "movd     %%mm0, dword ptr [%%edi]\n\t"
-                            "paddusb  %%mm0, qword ptr [%%esi]\n\t"
-                            "movd     dword ptr [%%edi], %%mm0\n\t"
-#endif
-                        T2_NONSCALE_BLEND_ASM_LEAVE(t2_nonscale_nonmask_loop_add)
-                        ++ty;
-                    }
-                    T2_NONSCALE_POP_EDI_ESI
-                    break;
-                }
-
-                case BLEND_MAXIMUM: {
-                    int maxmask = 0xFFFFFF;
-                    int signmask = 0x808080;
-                    T2_NONSCALE_PUSH_ESI_EDI
-                    T2_NONSCALE_MINMAX_MASKS
-                    for (int y = r2.top; y <= r2.bottom; ++y) {
-                        int* outp = &framebuffer[y * (w + 1) + r2.left];
-                        pixel_rgb0_8* inp = &texture[ty * (iw + 1) + cx0];
-                        int tot = (r2.right - r2.left);
-                        T2_NONSCALE_BLEND_ASM_ENTER(t2_nonscale_nonmask_loop_max)
-#ifdef _MSC_VER
-                        __asm {
-                            movd mm0, dword ptr [edi]
-                            movd mm1, dword ptr [esi]
-                            pxor mm0, mm6
-                            pxor mm1, mm6
-                            movq mm2, mm1
-                            pcmpgtb mm2, mm0
-                            movq mm3, mm2
-                            pxor mm3, mm4
-                            pand mm0, mm3
-                            pand mm1, mm2
-                            por mm0, mm1
-                            pxor mm0, mm6
-                            movd dword ptr [edi], mm0
-                        }
-#else  // GCC
-                        "movd     %%mm0, dword ptr [%%edi]\n\t"
-                            "movd     %%mm1, dword ptr [%%esi]\n\t"
-                            "pxor     %%mm0, %%mm6\n\t"
-                            "pxor     %%mm1, %%mm6\n\t"
-                            "movq     %%mm2, %%mm1\n\t"
-                            "pcmpgtb  %%mm2, %%mm0\n\t"
-                            "movq     %%mm3, %%mm2\n\t"
-                            "pxor     %%mm3, %%mm4\n\t"
-                            "pand     %%mm0, %%mm3\n\t"
-                            "pand     %%mm1, %%mm2\n\t"
-                            "por      %%mm0, %%mm1\n\t"
-                            "pxor     %%mm0, %%mm6\n\t"
-                            "movd     dword ptr [%%edi], %%mm0\n\t"
-#endif
-                        T2_NONSCALE_BLEND_ASM_LEAVE(t2_nonscale_nonmask_loop_max)
-                        ++ty;
-                    }
-                    T2_NONSCALE_POP_EDI_ESI
-                    break;
-                }
-
-                case BLEND_5050: {
-                    T2_NONSCALE_PUSH_ESI_EDI
-                    for (int y = r2.top; y <= r2.bottom; ++y) {
-                        int* outp = &framebuffer[y * (w + 1) + r2.left];
-                        pixel_rgb0_8* inp = &texture[ty * (iw + 1) + cx0];
-                        int tot = (r2.right - r2.left);
-                        T2_NONSCALE_BLEND_ASM_ENTER(t2_nonscale_nonmask_loop_50)
-#ifdef _MSC_VER
-                        __asm {
-                            movd mm0, dword ptr [edi]
-                            movd mm1, dword ptr [esi]
-                            punpcklbw mm0, mm5
-                            punpcklbw mm1, mm5
-                            paddusw mm0, mm1
-                            psrlw mm0, 1
-                            packuswb mm0, mm0
-                            movd dword ptr [edi], mm0
-                        }
-#else  // GCC
-                        "movd       %%mm0, dword ptr [%%edi]\n\t"
-                            "movd       %%mm1, dword ptr [%%esi]\n\t"
-                            "punpcklbw  %%mm0, %%mm5\n\t"
-                            "punpcklbw  %%mm1, %%mm5\n\t"
-                            "paddusw    %%mm0, %%mm1\n\t"
-                            "psrlw      %%mm0, 1\n\t"
-                            "packuswb   %%mm0, %%mm0\n\t"
-                            "movd       dword ptr [%%edi], %%mm0\n\t"
-#endif
-                        T2_NONSCALE_BLEND_ASM_LEAVE(t2_nonscale_nonmask_loop_50)
-                        ++ty;
-                    }
-                    T2_NONSCALE_POP_EDI_ESI
-                    break;
-                }
-
-                case BLEND_SUB1: {
-                    T2_NONSCALE_PUSH_ESI_EDI
-                    for (int y = r2.top; y <= r2.bottom; ++y) {
-                        int* outp = &framebuffer[y * (w + 1) + r2.left];
-                        pixel_rgb0_8* inp = &texture[ty * (iw + 1) + cx0];
-                        int tot = (r2.right - r2.left);
-                        T2_NONSCALE_BLEND_ASM_ENTER(t2_nonscale_nonmask_loop_sub1)
-#ifdef _MSC_VER
-                        __asm {
-                            movd mm0, dword ptr [edi]
-                            psubusb mm0, qword ptr [esi]
-                            movd dword ptr [edi], mm0
-                        }
-#else  // GCC
-                        "movd     %%mm0, dword ptr [%%edi]\n\t"
-                            "psubusb  %%mm0, qword ptr [%%esi]\n\t"
-                            "movd     dword ptr [%%edi], %%mm0\n\t"
-#endif
-                        T2_NONSCALE_BLEND_ASM_LEAVE(t2_nonscale_nonmask_loop_sub1)
-                        ++ty;
-                    }
-                    T2_NONSCALE_POP_EDI_ESI
-                    break;
-                }
-
-                case BLEND_SUB2: {
-                    T2_NONSCALE_PUSH_ESI_EDI
-                    for (int y = r2.top; y <= r2.bottom; ++y) {
-                        int* outp = &framebuffer[y * (w + 1) + r2.left];
-                        pixel_rgb0_8* inp = &texture[ty * (iw + 1) + cx0];
-                        int tot = (r2.right - r2.left);
-                        T2_NONSCALE_BLEND_ASM_ENTER(t2_nonscale_nonmask_loop_sub2)
-#ifdef _MSC_VER
-                        __asm {
-                            movd mm0, dword ptr [esi]
-                            psubusb mm0, qword ptr [edi]
-                            movd dword ptr [edi], mm0
-                        }
-#else  // GCC
-                        "movd     %%mm0, dword ptr [%%esi]\n\t"
-                            "psubusb  %%mm0, qword ptr [%%edi]\n\t"
-                            "movd     dword ptr [%%edi], %%mm0\n\t"
-#endif
-                        T2_NONSCALE_BLEND_ASM_LEAVE(t2_nonscale_nonmask_loop_sub2)
-                        ++ty;
-                    }
-                    T2_NONSCALE_POP_EDI_ESI
-                    break;
-                }
-
-                case BLEND_MULTIPLY: {
-                    T2_NONSCALE_PUSH_ESI_EDI
-                    for (int y = r2.top; y <= r2.bottom; ++y) {
-                        int* outp = &framebuffer[y * (w + 1) + r2.left];
-                        pixel_rgb0_8* inp = &texture[ty * (iw + 1) + cx0];
-                        int tot = (r2.right - r2.left);
-                        T2_NONSCALE_BLEND_ASM_ENTER(t2_nonscale_nonmask_loop_mul)
-#ifdef _MSC_VER
-                        __asm {
-                            movd mm0, dword ptr [edi]
-                            movd mm1, dword ptr [esi]
-                            punpcklbw mm0, mm5
-                            punpcklbw mm1, mm5
-                            pmullw mm0, mm1
-                            psrlw mm0, 8
-                            packuswb mm0, mm0
-                            movd dword ptr [edi], mm0
-                        }
-#else  // GCC
-                        "movd       %%mm0, dword ptr [%%edi]\n\t"
-                            "movd       %%mm1, dword ptr [%%esi]\n\t"
-                            "punpcklbw  %%mm0, %%mm5\n\t"
-                            "punpcklbw  %%mm1, %%mm5\n\t"
-                            "pmullw     %%mm0, %%mm1\n\t"
-                            "psrlw      %%mm0, 8\n\t"
-                            "packuswb   %%mm0, %%mm0\n\t"
-                            "movd       dword ptr [%%edi], %%mm0\n\t"
-#endif
-                        T2_NONSCALE_BLEND_ASM_LEAVE(t2_nonscale_nonmask_loop_mul)
-                        ++ty;
-                    }
-                    T2_NONSCALE_POP_EDI_ESI
-                    break;
-                }
-
-                case BLEND_ADJUSTABLE: {
-                    int64_t alphavalue = 0x0;
-                    int64_t* alpha = &alphavalue;
-                    // TODO [bugfix]: shouldn't salpha be 255, not 256?
-                    // it's used to calculate 256 - alpha, and if max_alpha = 255,
-                    // then...
-                    int64_t salpha = 0x0100010001000100;
-                    int t = (g_line_blend_mode & 0xFF00) >> 8;
-                    T2_NONSCALE_BLEND_AND_STORE_ALPHA
-                    T2_NONSCALE_PUSH_ESI_EDI
-                    for (int y = r2.top; y <= r2.bottom; ++y) {
-                        int* outp = &framebuffer[y * (w + 1) + r2.left];
-                        pixel_rgb0_8* inp = &texture[ty * (iw + 1) + cx0];
-                        int tot = (r2.right - r2.left);
-                        T2_NONSCALE_BLEND_ASM_ENTER(t2_nonscale_nonmask_loop_adj)
-#ifdef _MSC_VER
-                        __asm {
-                            movd mm0, dword ptr [edi]
-                            movd mm1, dword ptr [esi]
-
-                            punpcklbw mm0, mm5
-                            punpcklbw mm1, mm5
-
-                            pmullw    mm0, mm6;  // * alph
-                            pmullw    mm1, mm3;  // * 256 - alph
-
-                            paddusw   mm0, mm1
-                            psrlw     mm0, 8
-                            packuswb  mm0, mm0
-                            movd dword ptr [edi], mm0
-                        }
-#else  // GCC
-                        "movd       %%mm0, dword ptr [%%edi]\n\t"
-                            "movd       %%mm1, dword ptr [%%esi]\n\t"
-
-                            "punpcklbw  %%mm0, %%mm5\n\t"
-                            "punpcklbw  %%mm1, %%mm5\n\t"
-
-                            "pmullw     %%mm0, %%mm6\n\t" // * alpha
-                            "pmullw     %%mm1, %%mm3\n\t" // * 256 - alpha
-
-                            "paddusw    %%mm0, %%mm1\n\t"
-                            "psrlw      %%mm0, 8\n\t"
-                            "packuswb   %%mm0, %%mm0\n\t"
-                            "movd       dword ptr [%%edi], %%mm0\n\t"
-#endif
-                        T2_NONSCALE_BLEND_ASM_LEAVE(t2_nonscale_nonmask_loop_adj)
-                        ++ty;
-                    }
-                    T2_NONSCALE_POP_EDI_ESI
-                    break;
-                }
-
-                case BLEND_XOR: {
-                    T2_NONSCALE_PUSH_ESI_EDI
-                    for (int y = r2.top; y <= r2.bottom; ++y) {
-                        int* outp = &framebuffer[y * (w + 1) + r2.left];
-                        pixel_rgb0_8* inp = &texture[ty * (iw + 1) + cx0];
-                        int tot = (r2.right - r2.left);
-                        T2_NONSCALE_BLEND_ASM_ENTER(t2_nonscale_nonmask_loop_xor)
-#ifdef _MSC_VER
-                        __asm {
-                            movd mm0, dword ptr [edi]
-                            pxor mm0, qword ptr [esi]
-                            movd dword ptr [edi], mm0
-                        }
-#else  // GCC
-                        "movd  %%mm0, dword ptr [%%edi]\n\t"
-                            "pxor  %%mm0, qword ptr [%%esi]\n\t"
-                            "movd  dword ptr [%%edi], %%mm0\n\t"
-#endif
-                        T2_NONSCALE_BLEND_ASM_LEAVE(t2_nonscale_nonmask_loop_xor)
-                        ++ty;
-                    }
-                    T2_NONSCALE_POP_EDI_ESI
-                    break;
-                }
-
-                case BLEND_MINIMUM: {
-                    int maxmask = 0xFFFFFF;
-                    int signmask = 0x808080;
-                    T2_NONSCALE_PUSH_ESI_EDI
-                    T2_NONSCALE_MINMAX_MASKS
-                    for (int y = r2.top; y <= r2.bottom; ++y) {
-                        int* outp = &framebuffer[y * (w + 1) + r2.left];
-                        pixel_rgb0_8* inp = &texture[ty * (iw + 1) + cx0];
-                        int tot = (r2.right - r2.left);
-                        T2_NONSCALE_BLEND_ASM_ENTER(t2_nonscale_nonmask_loop_min)
-#ifdef _MSC_VER
-                        __asm {
-                            movd mm0, dword ptr [edi]
-                            movd mm1, dword ptr [esi]
-                            pxor mm0, mm6
-                            pxor mm1, mm6
-                            movq mm2, mm1
-                            pcmpgtb mm2, mm0
-                            movq mm3, mm2
-                            pxor mm3, mm4
-                            pand mm0, mm2
-                            pand mm1, mm3
-                            por mm0, mm1
-                            pxor mm0, mm6
-                            movd dword ptr [edi], mm0
-                        }
-#else  // GCC
-                        "movd     %%mm0, dword ptr [%%edi]\n\t"
-                            "movd     %%mm1, dword ptr [%%esi]\n\t"
-                            "pxor     %%mm0, %%mm6\n\t"
-                            "pxor     %%mm1, %%mm6\n\t"
-                            "movq     %%mm2, %%mm1\n\t"
-                            "pcmpgtb  %%mm2, %%mm0\n\t"
-                            "movq     %%mm3, %%mm2\n\t"
-                            "pxor     %%mm3, %%mm4\n\t"
-                            "pand     %%mm0, %%mm2\n\t"
-                            "pand     %%mm1, %%mm3\n\t"
-                            "por      %%mm0, %%mm1\n\t"
-                            "pxor     %%mm0, %%mm6\n\t"
-                            "movd     dword ptr [%%edi], %%mm0\n\t"
-#endif
-                        T2_NONSCALE_BLEND_ASM_LEAVE(t2_nonscale_nonmask_loop_min)
-                        ++ty;
-                    }
-                    T2_NONSCALE_POP_EDI_ESI
-                    break;
-                }
-            }
+            texer2_blend_row(texture + size_t(ty) * this->iw + cx0,
+                             (uint32_t*)framebuffer + size_t(py) * stride + r2.left,
+                             count,
+                             color,
+                             mode,
+                             alpha,
+                             this->config.colorize);
         }
     }
-
-skippart:
-    ++(this->iw);  // restore member vars!
-    ++(this->ih);
-
-    // Perhaps removing all fpu stuff here and doing one emms globally would be better?
-    EMMS
 }
 
 inline double wrap_diff_to_plusminus1(double x) { return round(x / 2.0) * 2.0; }

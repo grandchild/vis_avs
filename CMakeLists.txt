@@ -41,13 +41,6 @@ file(GLOB SRC_FILES_AVS_COMMON
     avs/uuid.cpp
     avs/3rdparty/md_fft.cpp
 )
-if(ARCH_64BIT)
-    file(GLOB EXCLUDE_FOR_64BIT
-        avs/vis_avs/e_texer2.cpp
-    )
-    list(REMOVE_ITEM SRC_FILES_AVS_COMMON ${EXCLUDE_FOR_64BIT})
-endif()
-
 file(GLOB SRC_FILES_VIS_AVS
     avs/vis_avs/g_*.cpp
     avs/vis_avs/bpm.cpp
