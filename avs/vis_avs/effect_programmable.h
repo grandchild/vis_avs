@@ -1,6 +1,7 @@
 #pragma once
 
 #include "avs_eelif.h"
+#include "constants.h"
 #include "effect.h"
 #include "effect_info.h"
 
@@ -9,9 +10,6 @@
 #include <stdarg.h>
 #include <string.h>
 #include <string>
-
-// Legacy maximum code section length (for legacy preset files)
-#define MAX_CODE_LEN (1 << 16)
 
 /**
  * Inherit from `Variables` to define available EEL variables:

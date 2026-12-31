@@ -470,10 +470,6 @@ SOURCE=.\matrix.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\r_defs.h
-# End Source File
-# Begin Source File
-
 SOURCE=.\r_list.cpp
 # End Source File
 # Begin Source File
