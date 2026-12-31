@@ -44,6 +44,12 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <stdio.h>
 #include <stdlib.h>
 
+static int64_t read_legacy_i32(const unsigned char* data) {
+    const uint32_t value = uint32_t(data[0]) | (uint32_t(data[1]) << 8)
+                           | (uint32_t(data[2]) << 16) | (uint32_t(data[3]) << 24);
+    return value & 0x80000000u ? int64_t(value) - 0x100000000ll : int64_t(value);
+}
+
 #define GET_INT() \
     (data[pos] | (data[pos + 1] << 8) | (data[pos + 2] << 16) | (data[pos + 3] << 24))
 
@@ -737,13 +743,10 @@ void E_Text::load_legacy(unsigned char* data, int len) {
         pos += SIZEOF_CHOOSEFONT;
     }
     if (len - pos >= SIZEOF_LOGFONT) {
-        this->config.weight = *(int32_t*)&data[pos + 16] / 100;
-        const uint32_t height = uint32_t(data[pos]) | (uint32_t(data[pos + 1]) << 8)
-                                | (uint32_t(data[pos + 2]) << 16)
-                                | (uint32_t(data[pos + 3]) << 24);
-        this->config.height =
-            height & 0x80000000u ? int64_t(0x100000000ull - height) : -int64_t(height);
-        this->config.width = *(int32_t*)&data[pos + 4];
+        const int64_t weight = read_legacy_i32(data + pos + 16);
+        this->config.weight = (weight < 0 ? -weight : weight) / 100;
+        this->config.height = -read_legacy_i32(data + pos);
+        this->config.width = read_legacy_i32(data + pos + 4);
         this->config.italic = data[pos + 20];
         this->config.underline = data[pos + 21];
         this->config.strike_out = data[pos + 22];
@@ -842,10 +845,10 @@ int E_Text::save_legacy(unsigned char* data) {
     const uint32_t height = 0u - uint32_t(this->config.height);
     PUT_INT(height);
     pos += 4;
-    *(int32_t*)&data[pos] = this->config.width;
+    PUT_INT(uint32_t(this->config.width));
     pos += 4;
     pos += 4 + 4;  // lfEscapement + lfOrientation
-    *(int32_t*)&data[pos] = this->config.weight * 100;
+    PUT_INT(uint32_t(this->config.weight) * 100u);
     pos += 4;
     data[pos++] = this->config.italic;
     data[pos++] = this->config.underline;
