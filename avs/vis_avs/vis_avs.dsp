@@ -343,7 +343,7 @@ SOURCE=.\r_svp.cpp
 # End Source File
 # Begin Source File
 
-SOURCE=.\r_text.cpp
+SOURCE=.\e_text.cpp
 # End Source File
 # Begin Source File
 

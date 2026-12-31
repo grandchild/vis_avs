@@ -79,9 +79,12 @@ the maintainer's normal author identity. Retain the actual committer identity.
 > heading, remove the heading.
 
 - Partition outstanding working-tree changes with the maintainer; commit ready work and
-  decide where unfinished/temporary work belongs outside the working tree.
+  decide where unfinished/temporary work belongs outside the working tree. Keep the
+  pending Test effect registration out of comparison builds: its legacy ID 0 shadows
+  Simple.
 - Finish and describe the ALLCAPS commits on `dev`, then merge into `main`.
-- Review and integrate text-engine changes from `../vis_avs_llm/`.
+- Text: prioritize fonts, size and placement over hinting; use the frozen reference in
+  `experiments/text-baseline/`. User-selectable legacy code pages are deferred.
 - Finish the Rust library wrapper.
 - Replace remaining effects' inline assembly with SIMD intrinsics. Convolution matches
   20 Winamp frames for `../presets/convolution.avs`; broader edge-case coverage remains
