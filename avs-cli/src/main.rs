@@ -1,8 +1,8 @@
 use std::path::Path;
 
 use avs_rs::{
-    Avs, AvsAudioSource, AvsBeatSource, AvsBufferData, AvsFramebuffer, AvsParameter,
-    AvsParameterType, AvsPixelFormat,
+    Avs, AvsAudioSource, AvsBeatSource, AvsFramebuffer, AvsParameter, AvsParameterType,
+    AvsPixelFormat,
 };
 
 use anyhow::{anyhow, bail, Result};
@@ -177,17 +177,23 @@ fn run_minifb_backend(
     )?;
     window.set_target_fps(120);
 
-    let mut avs_buffer_data = AvsBufferData::Vec(&mut framebuffer);
-    let mut avs_framebuffer =
-        AvsFramebuffer { data: &mut avs_buffer_data, width, height };
     let mut last_time = std::time::Instant::now();
     let keyboard_map = AvsKeyboardMap::new();
     while window.is_open()
         && !(window.is_key_down(Key::Escape) || window.is_key_down(Key::Q))
     {
         let (window_width, window_height) = window.get_size();
+        let (width, height) = (window_width & !3, window_height & !1);
+        if width == 0 || height == 0 {
+            window.update();
+            continue;
+        }
         if width != last_width || height != last_height {
-            avs_framebuffer.resize(width, height)?;
+            let count = width
+                .checked_mul(height)
+                .ok_or_else(|| anyhow!("Window dimensions overflow"))?;
+            framebuffer.try_reserve(count.saturating_sub(framebuffer.len()))?;
+            framebuffer.resize(count, 0);
             last_width = width;
             last_height = height;
             println!("resize: {width}x{height}");
@@ -211,18 +217,14 @@ fn run_minifb_backend(
         for (i, key) in keys.iter().enumerate() {
             avs.input_key_set(i as u32, *key)?;
         }
+        let mut avs_framebuffer = AvsFramebuffer::new(&mut framebuffer, width, height)?;
         avs.render_frame(
             &mut avs_framebuffer,
             time_in_ms,
             is_beat,
             AvsPixelFormat::Rgb0_8,
         )?;
-        match *avs_framebuffer.data {
-            AvsBufferData::Vec(ref v) => {
-                window.update_with_buffer(v, width, height).unwrap()
-            }
-            _ => panic!(),
-        }
+        window.update_with_buffer(avs_framebuffer.pixels(), width, height)?;
         if single_frame {
             break;
         }
@@ -258,16 +260,15 @@ fn run_linuxfb_backend(avs: Avs, time_in_ms: i64, single_frame: bool) -> Result<
             .map_err(|e| anyhow!("accessing linux fb device: {e:?}"))?;
         let (fb_width, fb_height) = fb.get_size();
         println!("{fb_width}x{fb_height}");
-        fb.set_virtual_size(fb_width, fb_height).unwrap();
+        fb.set_virtual_size(fb_width, fb_height).map_err(|e| anyhow!("{e:?}"))?;
         // let mut buffer = Buffer::new(fb)
         //     .map_err(|e| format!("creating double buffer: {:?}", e))?;
-        let mut avs_buffer_data =
-            AvsBufferData::MmapLegacy(fb.map().map_err(|e| anyhow!("{e:?}"))?);
-        let mut avs_framebuffer = AvsFramebuffer {
-            data: &mut avs_buffer_data,
-            width: fb_width as usize,
-            height: fb_height as usize,
-        };
+        let mut mapping = fb.map().map_err(|e| anyhow!("{e:?}"))?;
+        let mut avs_framebuffer = AvsFramebuffer::from_bytes(
+            &mut mapping,
+            fb_width as usize,
+            fb_height as usize,
+        )?;
         if single_frame {
             avs.render_frame(
                 &mut avs_framebuffer,
@@ -302,9 +303,7 @@ fn render_image(
     output_path: &str,
 ) -> Result<()> {
     let mut framebuffer: Vec<u32> = vec![0; width * height];
-    let mut avs_buffer_data = AvsBufferData::Vec(&mut framebuffer);
-    let mut avs_framebuffer =
-        AvsFramebuffer { data: &mut avs_buffer_data, width, height };
+    let mut avs_framebuffer = AvsFramebuffer::new(&mut framebuffer, width, height)?;
     let mut warmup_frames: i64 = avs
         .root()?
         .config
@@ -325,22 +324,17 @@ fn render_image(
     encoder.set_color(png::ColorType::Rgba);
     encoder.set_depth(png::BitDepth::Eight);
     let mut writer = encoder.write_header()?;
-    match *avs_framebuffer.data {
-        AvsBufferData::Vec(ref v) => {
-            let mut png_data: Vec<u8> = Vec::with_capacity(width * height * 4);
-            for &pixel in v.iter() {
-                let r = ((pixel >> 16) & 0xFF) as u8;
-                let g = ((pixel >> 8) & 0xFF) as u8;
-                let b = (pixel & 0xFF) as u8;
-                png_data.push(r);
-                png_data.push(g);
-                png_data.push(b);
-                png_data.push(255); // alpha
-            }
-            writer.write_image_data(&png_data)?;
-        }
-        _ => bail!("Unsupported buffer data for image output"),
+    let mut png_data: Vec<u8> = Vec::with_capacity(width * height * 4);
+    for &pixel in avs_framebuffer.pixels() {
+        let r = ((pixel >> 16) & 0xFF) as u8;
+        let g = ((pixel >> 8) & 0xFF) as u8;
+        let b = (pixel & 0xFF) as u8;
+        png_data.push(r);
+        png_data.push(g);
+        png_data.push(b);
+        png_data.push(255);
     }
+    writer.write_image_data(&png_data)?;
     Ok(())
 }
 

@@ -10,13 +10,9 @@ use std::error::Error;
 use std::ffi::{CStr, CString};
 use std::fmt;
 use std::hash::{Hash, Hasher};
-use std::os::raw::c_void;
 use std::path::Path;
 use std::rc::Rc;
 use std::slice;
-
-use memmap::MmapMut as MmapMutLegacy;
-use memmap2::MmapMut;
 
 mod c_enum;
 use c_enum::FromCEnum;
@@ -98,19 +94,12 @@ impl Avs {
         is_beat: bool,
         pixel_format: AvsPixelFormat,
     ) -> Result<(), AvsError> {
-        let (width, height) = (framebuffer.width, framebuffer.height);
-        let framebuffer: *mut c_void = match &mut framebuffer.data {
-            AvsBufferData::Vec(ref mut vec) => vec.as_mut_ptr() as *mut c_void,
-            AvsBufferData::Mmap(ref mut mmap) => mmap.as_mut_ptr() as *mut c_void,
-            AvsBufferData::MmapLegacy(ref mut mmap) => mmap.as_mut_ptr() as *mut c_void,
-            AvsBufferData::Raw(ptr) => *ptr,
-        };
         if !unsafe {
             avs_render_frame(
                 self.handle,
-                framebuffer,
-                width,
-                height,
+                framebuffer.pixels.as_mut_ptr().cast(),
+                framebuffer.width,
+                framebuffer.height,
                 time_in_ms,
                 is_beat,
                 pixel_format.to_value(),
@@ -331,33 +320,69 @@ impl Drop for Avs {
 }
 
 pub struct AvsFramebuffer<'a> {
-    pub data: &'a mut AvsBufferData<'a>,
-    pub width: usize,
-    pub height: usize,
+    pixels: &'a mut [u32],
+    width: usize,
+    height: usize,
 }
 
-pub enum AvsBufferData<'a> {
-    Vec(&'a mut Vec<u32>),
-    Mmap(MmapMut),
-    MmapLegacy(MmapMutLegacy),
-    Raw(*mut c_void),
-}
+impl<'a> AvsFramebuffer<'a> {
+    fn pixel_count(width: usize, height: usize) -> Result<usize, AvsError> {
+        if width == 0 || height == 0 || width % 4 != 0 || height % 2 != 0 {
+            return Err(AvsError::with_str(
+                "framebuffer: width must be positive and divisible by 4; height by 2",
+            ));
+        }
+        width
+            .checked_mul(height)
+            .filter(|&count| count <= i32::MAX as usize / size_of::<u32>())
+            .ok_or_else(|| AvsError::with_str("framebuffer: dimensions are too large"))
+    }
 
-impl AvsFramebuffer<'_> {
-    pub fn resize(&mut self, width: usize, height: usize) -> Result<(), AvsError> {
-        match *self.data {
-            AvsBufferData::Vec(ref mut v) => {
-                **v = vec![0; width * height];
-                self.width = width;
-                self.height = height;
-            }
-            _ => {
-                return Err(AvsError::with_str(
-                    "can only resize Vec<u32>-typed framebuffers",
-                ))
-            }
-        };
-        Ok(())
+    pub fn new(
+        pixels: &'a mut [u32],
+        width: usize,
+        height: usize,
+    ) -> Result<Self, AvsError> {
+        let count = Self::pixel_count(width, height)?;
+        let pixels = pixels.get_mut(..count).ok_or_else(|| {
+            AvsError::with_str("framebuffer: pixel buffer is too small")
+        })?;
+        Ok(Self { pixels, width, height })
+    }
+
+    pub fn from_bytes(
+        bytes: &'a mut [u8],
+        width: usize,
+        height: usize,
+    ) -> Result<Self, AvsError> {
+        let count = Self::pixel_count(width, height)?;
+        let bytes = bytes.get_mut(..count * size_of::<u32>()).ok_or_else(|| {
+            AvsError::with_str("framebuffer: byte buffer is too small")
+        })?;
+        // Every bit pattern is a valid u32; the aligned middle stays exclusively borrowed.
+        let (prefix, pixels, suffix) = unsafe { bytes.align_to_mut::<u32>() };
+        if !prefix.is_empty() || !suffix.is_empty() {
+            return Err(AvsError::with_str(
+                "framebuffer: byte buffer is not aligned for 32-bit pixels",
+            ));
+        }
+        Ok(Self { pixels, width, height })
+    }
+
+    pub fn pixels(&self) -> &[u32] {
+        self.pixels
+    }
+
+    pub fn pixels_mut(&mut self) -> &mut [u32] {
+        self.pixels
+    }
+
+    pub fn width(&self) -> usize {
+        self.width
+    }
+
+    pub fn height(&self) -> usize {
+        self.height
     }
 }
 

@@ -96,7 +96,6 @@ dependencies = [
  "bindgen 0.71.1",
  "cmake",
  "libc",
- "memmap",
 ]
 
 [[package]]
