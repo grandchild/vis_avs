@@ -47,7 +47,7 @@ struct RenderContext {
                   void* external_buffer);
     RenderContext(const RenderContext&) = delete;
     RenderContext& operator=(const RenderContext&) = delete;
-    void fill_framebuffers_with_uninit_pattern();
+    void fill_secondary_with_uninit_pattern();
     void swap_framebuffers();
     void copy_secondary_to_output_framebuffer_if_needed();
 };

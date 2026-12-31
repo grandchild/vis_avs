@@ -69,7 +69,7 @@ bool AVS_Instance::render_frame(void* framebuffer,
     RenderContext context(
         *this->render_buffer, *this->global_buffers, this->audio, framebuffer);
     if (reset_buffer) {
-        context.fill_framebuffers_with_uninit_pattern();
+        context.fill_secondary_with_uninit_pattern();
     }
     if (time_in_ms >= 0) {
         this->audio.get_at_time_in_ms(this->current_time_in_ms
