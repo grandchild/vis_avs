@@ -84,10 +84,9 @@ the maintainer's normal author identity. Retain the actual committer identity.
   Simple.
 - Text: prioritize fonts, size and placement over hinting; use the frozen reference in
   `experiments/text-baseline/`. User-selectable legacy code pages are deferred.
-- Replace remaining effects' inline assembly with SIMD intrinsics. Convolution matches
-  20 Winamp frames for `../presets/convolution.avs`; broader edge-case coverage remains
-  unverified. Texer2's scalar/SSE example renders agree, but Winamp comparisons differ;
-  align audio inputs before attributing remaining differences to rasterization.
+- Validate Winamp rendering/display compatibility: broaden Convolution coverage beyond
+  `../presets/convolution.avs`, align Texer2 audio before judging pixel differences, and
+  exercise the Windows display paths on real DirectDraw hardware.
 - Make Linux audio reliable, then enable CLI preset + audio-file → video rendering.
   Windows audio work is parked; leave the unfinished WASAPI changes untouched.
 - Design and establish module-level unit/functional testing. No framework is

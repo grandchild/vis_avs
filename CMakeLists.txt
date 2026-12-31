@@ -96,8 +96,7 @@ elseif(GCC)
         -g
         -O2
         -masm=intel         # Use Intel instead of AT&T inline assembly syntax.
-        -march=native       # Convolution-Filter uses inlined mmintrin.h functions, and
-                            # a pentium4 arch seems to be roughly the minimum for that.
+        -march=native
         -fvisibility=hidden # Hide all symbols by default, only export API symbols.
         # -flto               # Link-time optimization. No performance gain, but halves
                             # binary size.
@@ -141,9 +140,6 @@ add_compile_definitions(
     WA2_EMBED               # Enabling this shows the window decorations for AVS, at the
                             # cost of making the window resize a bit choppier. (Winamp2
                             # restricted window dimensions to certain multiples).
-    # NO_MMX                # Use (usually slower) C equivalents for MMX assembly.
-                            # (Initially enabled for quick porting but should be
-                            # removed, now that all MMX sections are ported.)
     WFMO                    # Enable `WaitForMultipleObjects()` in pevents.cpp.
     _USE_MATH_DEFINES       # Let math.h declare M_PI.
     SIMD_MODE_X86_SSE       # Use SSE & SSSE3 SIMD optimizations where possible.

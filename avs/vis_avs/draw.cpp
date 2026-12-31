@@ -34,6 +34,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "g__defs.h"
 
 #include "blend.h"
+#include "draw_convert.h"
 #include "vis.h"
 
 #include <windows.h>
@@ -387,13 +388,6 @@ void DD_CreateSurfaces(int w,
                     }
                     ypos += dypos;
                 }
-#ifndef NO_MMX
-#ifdef _MSC_VER  // MSVC asm
-                __asm emms;
-#else   // _MSC_VER, GCC asm
-                __asm__ __volatile__("emms");
-#endif  // _MSC_VER
-#endif
             }
             g_lpRenderSurf[wh]->Unlock(d.lpSurface);
         }
@@ -592,311 +586,36 @@ void DD_CreateSurfaces(int w,
     LeaveCriticalSection(&g_cs);
 }
 
-#ifndef NO_MMX
-bool CopyRGBSurfaceToYUVSurfaceMMX(LPDDSURFACEDESC pddsd1,
-                                   LPDDSURFACEDESC pddsd2,
-                                   fourcc_enum eOverlayFormat) {
-    if (pddsd1->dwWidth != pddsd2->dwWidth) {
+bool CopyRGBSurfaceToYUVSurface(LPDDSURFACEDESC src,
+                                LPDDSURFACEDESC dest,
+                                fourcc_enum format) {
+    if (src->dwWidth != dest->dwWidth || src->dwHeight != dest->dwHeight
+        || src->dwWidth == 0 || src->dwHeight == 0 || (src->dwWidth & 1)
+        || src->dwWidth > INT32_MAX / 4 || src->lpSurface == nullptr
+        || dest->lpSurface == nullptr) {
         return false;
     }
-    if (pddsd1->dwHeight != pddsd2->dwHeight) {
+    const ptrdiff_t width = src->dwWidth;
+    const int64_t src_pitch = src->lPitch;
+    const int64_t dest_pitch = dest->lPitch;
+    const int64_t src_stride = src_pitch < 0 ? -src_pitch : src_pitch;
+    const int64_t dest_stride = dest_pitch < 0 ? -dest_pitch : dest_pitch;
+    if (src_stride < width * 4 || dest_stride < width * 2
+        || src_stride * (src->dwHeight - 1) > PTRDIFF_MAX - width * 4
+        || dest_stride * (src->dwHeight - 1) > PTRDIFF_MAX - width * 2) {
         return false;
     }
-
-    DWORD w = pddsd1->dwWidth;
-    DWORD h = pddsd1->dwHeight;
-    LONG pitch1 = pddsd1->lPitch;
-    LONG pitch2 = pddsd2->lPitch;
-    unsigned __int32* pPixels1 = (unsigned __int32*)pddsd1->lpSurface;
-    unsigned __int32* pPixels2 = (unsigned __int32*)pddsd2->lpSurface;
-    signed __int16 cm1[4];
-    signed __int16 cm2[4];
-    signed __int16 cm3[4];
-    signed __int16 cm4[4];
-    int loops_per_scanline = w / 2;
-    int extra_bytes_per_scanline_src = pitch1 - w * 4;
-    int extra_bytes_per_scanline_dest = pitch2 - w * 2;
-
-    if (eOverlayFormat == UYVY)  // U Y V Y
-    {
-        // swap 0<->1, and 2<->3
-        cm1[1] = 77 / 2;
-        cm1[0] = -38 / 2;
-        cm1[3] = 77 / 2;
-        cm1[2] = 110 / 2;
-        cm2[1] = 150 / 2;
-        cm2[0] = -74 / 2;
-        cm2[3] = 150 / 2;
-        cm2[2] = -92 / 2;
-        cm3[1] = 29 / 2;
-        cm3[0] = 112 / 2;
-        cm3[3] = 29 / 2;
-        cm3[2] = -18 / 2;
-        cm4[1] = 0;
-        cm4[0] = 32768 / 2;
-        cm4[3] = 0;
-        cm4[2] = 32768 / 2;
-    } else  // Y U Y 2
-    {
-        // (laptop)
-        cm1[0] = 77 / 2;
-        cm1[1] = -38 / 2;
-        cm1[2] = 77 / 2;
-        cm1[3] = 110 / 2;
-        cm2[0] = 150 / 2;
-        cm2[1] = -74 / 2;
-        cm2[2] = 150 / 2;
-        cm2[3] = -92 / 2;
-        cm3[0] = 29 / 2;
-        cm3[1] = 112 / 2;
-        cm3[2] = 29 / 2;
-        cm3[3] = -18 / 2;
-        cm4[0] = 0;
-        cm4[1] = 32768 / 2;
-        cm4[2] = 0;
-        cm4[3] = 32768 / 2;
-    }
-
-#ifdef _MSC_VER  // MSVC asm
-    __asm {
-		mov   edx, h
-
-		mov   esi, pPixels1
-		mov   edi, pPixels2
-		sub   edi, 4        // pre-subtract
-		movq  mm4, cm4
-		movq  mm5, cm1
-		movq  mm6, cm2
-		movq  mm7, cm3
-
-		ALIGN 8
-		yuvscanlineloop:
-
-			mov   ecx, loops_per_scanline
-
-			ALIGN 8
-			yuvloop:
-
-        /*
-        // prefetch
-                    test     ecx, 0x000001ff
-                    jnz      PROCESS_PIXEL_MMX32           // every 256th pixel
-        do some prefetches
-
-                                         mov      ebx, 2*256                 //
-        need to prefetch 256*6 bytes ALIGN 8 LOAD_ESI_ARRAY_MMX32: mov      eax,
-        [ebx+esi] mov      eax, [ebx+esi+32] sub      ebx, 64 jnz
-        LOAD_ESI_ARRAY_MMX32
-
-        ALIGN 8
-                        PROCESS_PIXEL_MMX32:
-        */
-
-        // read in 2 pixels
-				movq mm0, qword ptr [esi]  // -- b1 g1 r1 -- b2 g2 r2
-				movq mm1, qword ptr [esi]  // -- b1 g1 r1 -- b2 g2 r2
-				movq mm2, qword ptr [esi]  // -- b1 g1 r1 -- b2 g2 r2
-
-        // quick reference:
-        // punpcklbw mm7, mm7     // abcdefgh -> eeffgghh
-        // punpcklbw mm7, mm0     // abcdefgh -> 0e0f0g0h (if mm0 is zero)
-        // packuswb mm7, mm7      // 0a0b0g0r -> abgrabgr ?
-
-        // step 1: get to this state:
-        //	mm0: r1   r1   r2   r2
-        //	mm1: g1   g1   g2   g2
-        //	mm2: b1   b1   b2   b2
-        //  mm3: junk
-        //  mm4: 0    32k  0    32k
-        //  mm5: c1r1 c1r2 c2r1 c2r2
-        //  mm6: c1g1 c1g2 c2g1 c2g2
-        //  mm7: c1b1 c1b2 c2b1 c2b2
-
-        // NOTE: the shifts of 8, 16, and 24 below are
-        //       correct (vs. 0-8-16) but might be in
-        //       backwards order!
-
-				pslld mm0, 8
-				pslld mm1, 16
-				pslld mm2, 24
-				psrld mm0, 24  // 00 00 00 r1 00 00 00 r2
-				psrld mm1, 24  // 00 00 00 g1 00 00 00 g2
-				psrld mm2, 24  // 00 00 00 b1 00 00 00 b2
-				
-                movq  mm3, mm0
-				pslld mm0, 16
-				por   mm0, mm3  // 00 r1 00 r1 00 r2 00 r2
-
-				movq  mm3, mm1
-				pslld mm1, 16
-				por   mm1, mm3  // 00 g1 00 g1 00 g2 00 g2
-
-				movq  mm3, mm2
-				pslld mm2, 16
-				por   mm2, mm3  // 00 b1 00 b1 00 b2 00 b2
-
-            // step 2: multiply to get to this state:
-            //	mm0: r1*c1r1  r1*c1r2  r2*c2r1  r2*c2r2
-            //	mm1: g1*c1g1  g1*c1g2  g2*c2g1  g2*c2g2
-            //	mm2: b1*c1b1  b1*c1b2  b2*c2b1  b2*c2b2
-            //  mm4: 0    32k  0    32k
-				pmullw mm0, mm5
-				 add  edi, 4
-				pmullw mm1, mm6
-				 add  esi, 8
-					pmullw mm2, mm7
-
-            // step 3: add to get to this state:
-            //	mm0: d1*256   d2*256   d3*256   d4*256
-				paddsw mm0, mm4
-				paddsw mm0, mm1
-				paddsw mm0, mm2
-
-				psrlw    mm0, 7
-				packuswb mm0, mm0  // bytes: abgrabgr
-				movd     dword ptr [edi], mm0  // store 
-				
-				loop yuvloop
-
-                // scanline complete
-			add esi, extra_bytes_per_scanline_src
-			add edi, extra_bytes_per_scanline_dest
-
-			dec edx
-			jnz yuvscanlineloop
-
-		emms
-    }
-#else   // _MSC_VER, GCC asm
-    // TODO [cleanup]: re-incorporate some of the comments/formatting from above
-    __asm__ __volatile__(
-        "mov      %%edx, %[h]\n\t"
-        "mov      %%esi, %[pPixels1]\n\t"
-        "mov      %%edi, %[pPixels2]\n\t"
-        "sub      %%edi, 4\n\t"
-        "movq     %%mm4, %[cm4]\n\t"
-        "movq     %%mm5, %[cm1]\n\t"
-        "movq     %%mm6, %[cm2]\n\t"
-        "movq     %%mm7, %[cm3]\n\t"
-        ".align   8\n"
-        "yuvscanlineloop:\n\t"
-        "mov      %%ecx, %[loops_per_scanline]\n\t"
-        ".align   8\n"
-        "yuvloop:\n\t"
-        "movq     %%mm0, qword ptr [%%esi]\n\t"
-        "movq     %%mm1, qword ptr [%%esi]\n\t"
-        "movq     %%mm2, qword ptr [%%esi]\n\t"
-        "pslld    %%mm0, 8\n\t"
-        "pslld    %%mm1, 16\n\t"
-        "pslld    %%mm2, 24\n\t"
-        "psrld    %%mm0, 24\n\t"
-        "psrld    %%mm1, 24\n\t"
-        "psrld    %%mm2, 24\n\t"
-        "movq     %%mm3, %%mm0\n\t"
-        "pslld    %%mm0, 16\n\t"
-        "por      %%mm0, %%mm3\n\t"
-        "movq     %%mm3, %%mm1\n\t"
-        "pslld    %%mm1, 16\n\t"
-        "por      %%mm1, %%mm3\n\t"
-        "movq     %%mm3, %%mm2\n\t"
-        "pslld    %%mm2, 16\n\t"
-        "por      %%mm2, %%mm3\n\t"
-        "pmullw   %%mm0, %%mm5\n\t"
-        "add      %%edi, 4\n\t"
-        "pmullw   %%mm1, %%mm6\n\t"
-        "add      %%esi, 8\n\t"
-        "pmullw   %%mm2, %%mm7\n\t"
-        "paddsw   %%mm0, %%mm4\n\t"
-        "paddsw   %%mm0, %%mm1\n\t"
-        "paddsw   %%mm0, %%mm2\n\t"
-        "psrlw    %%mm0, 7\n\t"
-        "packuswb %%mm0, %%mm0\n\t"
-        "movd     dword ptr [%%edi], %%mm0\n\t"
-        "loop     yuvloop\n\t"
-        "add      %%esi, %[extra_bytes_per_scanline_src]\n\t"
-        "add      %%edi, %[extra_bytes_per_scanline_dest]\n\t"
-        "dec      %%edx\n\t"
-        "jnz      yuvscanlineloop\n\t"
-        "emms\n\t"
-        : /* no outputs */
-        : [h] "m"(h),
-          [pPixels1] "m"(pPixels1),
-          [pPixels2] "m"(pPixels2),
-          [cm4] "m"(cm4),
-          [cm1] "m"(cm1),
-          [cm2] "m"(cm2),
-          [cm3] "m"(cm3),
-          [loops_per_scanline] "m"(loops_per_scanline),
-          [extra_bytes_per_scanline_src] "m"(extra_bytes_per_scanline_src),
-          [extra_bytes_per_scanline_dest] "m"(extra_bytes_per_scanline_dest)
-        : "edx", "esi", "edi", "ecx");
-#endif  // _MSC_VER
-
-    return true;
-}
-#else
-bool CopyRGBSurfaceToYUVSurface(LPDDSURFACEDESC pddsd1,
-                                LPDDSURFACEDESC pddsd2,
-                                fourcc_enum eOverlayFormat) {
-    if (pddsd1->dwWidth != pddsd2->dwWidth) {
-        return false;
-    }
-    if (pddsd1->dwHeight != pddsd2->dwHeight) {
-        return false;
-    }
-
-    DWORD w = pddsd1->dwWidth;
-    DWORD h = pddsd1->dwHeight;
-    LONG pitch1 = pddsd1->lPitch;
-    LONG pitch2 = pddsd2->lPitch;
-    unsigned __int32* pPixels1 = (unsigned __int32*)pddsd1->lpSurface;
-    unsigned __int32* pPixels2 = (unsigned __int32*)pddsd2->lpSurface;
-    unsigned __int32 color1;
-    LONG offset1 = 0;
-    LONG offset2 = 0;
-    unsigned int R, G, B, i1, i2, i3, i4;
-    BYTE yuv[4];
-
-    if (eOverlayFormat == UYVY)  // U Y V Y
-    {
-        i1 = 1;
-        i2 = 0;
-        i3 = 3;
-        i4 = 2;
-    } else  // Y U Y 2
-    {
-        i1 = 0;
-        i2 = 1;
-        i3 = 2;
-        i4 = 3;
-    }
-
-    // Go through the image 2 pixels at a time and convert to YUV
-    for (unsigned int y = 0; y < h; y++) {
-        offset1 = y * pitch1 / 4;
-        offset2 = y * pitch2 / 4;
-
-        for (unsigned int x = 0; x < w; x += 2) {
-            color1 = pPixels1[offset1++];
-            B = (color1) & 0xFF;
-            G = (color1 >> 8) & 0xFF;
-            R = (color1 >> 16) & 0xFF;
-            yuv[i1] = (77 * R + 150 * G + 29 * B) >> 8;
-            yuv[i2] = (32768 - 38 * R - 74 * G + 112 * B) >> 8;
-
-            color1 = pPixels1[offset1++];
-            B = (color1) & 0xFF;
-            G = (color1 >> 8) & 0xFF;
-            R = (color1 >> 16) & 0xFF;
-            yuv[i3] = (77 * R + 150 * G + 29 * B) >> 8;
-            yuv[i4] = (32768 + 110 * R - 92 * G - 18 * B) >> 8;
-
-            pPixels2[offset2++] = *((unsigned __int32*)yuv);
+    const auto* in = (const uint8_t*)src->lpSurface;
+    auto* out = (uint8_t*)dest->lpSurface;
+    for (DWORD y = 0; y < src->dwHeight; y++) {
+        draw_convert::rgb0_to_yuv422(out, in, width, format == UYVY);
+        if (y + 1 < src->dwHeight) {
+            in += src->lPitch;
+            out += dest->lPitch;
         }
     }
     return true;
 }
-#endif
 
 int DDraw_Init() {
     InitializeCriticalSection(&g_cs);
@@ -1058,6 +777,10 @@ void DDraw_SetStatusText(const char* text, int life) {
 
 #ifndef NO_X86ASM
 void homemadeBlitFrom32bpp(DDSURFACEDESC* out, void* in, int w, int h, int sy, int ey) {
+    if (out == nullptr || out->lpSurface == nullptr || in == nullptr || w <= 0 || h <= 0
+        || out->lPitch <= 0) {
+        return;
+    }
     int mh = min(h, (int)out->dwHeight);
     if (sy < 0) {
         sy = 0;
@@ -1065,201 +788,25 @@ void homemadeBlitFrom32bpp(DDSURFACEDESC* out, void* in, int w, int h, int sy, i
     if (ey > mh) {
         ey = mh;
     }
-    if (out->ddpfPixelFormat.dwRGBBitCount == 15) {
-        int y;
-        int mw;
-        mw = min(w, out->lPitch / 2);
-        unsigned int* inptr = (unsigned int*)in + w * sy;
-        for (y = sy; y < ey; y++) {
-            unsigned char* optr = (unsigned char*)out->lpSurface + (y * out->lPitch);
-#ifdef _MSC_VER
-            __asm {
-        mov edi, optr
-        mov esi, inptr
-        mov ecx, mw
-        mov ebx, 00000000111110001111100011111000b
-        shr ecx, 1
-      conv15_loop:
-        mov eax,[esi]
-
-        mov edx,[esi+4]
-
-        and eax, ebx
-        and edx, ebx
-
-                     // 00000000RRRRR000GGGGG000BBBBB000
-        shr ah,3  // 00000000RRRRR000000GGGGGBBBBB000
-        shr dh,3
-
-        shr ax,3  // 00000000RRRRR000000000GGGGGBBBBB
-        shr dx,3
-
-                 // ----------------HHHHHHHHLLLLLLLL
-        ror eax,10  // GGGGGBBBBB00000000RRRRR000000000
-        ror edx,10
-
-        shr ah,1
-        shr dh,1
-
-        mov al,ah
-        mov dl,dh
-
-        rol eax,10
-
-        rol edx,10
-
-        shl edx, 16
-
-        and eax, 0x0000ffff
-        add esi,8
-
-        or eax, edx
-
-        mov [edi], eax
-
-        add edi, 4
-        dec ecx
-        jnz conv15_loop
-            }
-#else   // _MSC_VER
-            __asm__ __volatile__(
-                "mov %%edi, %0\n\t"
-                "mov %%esi, %1\n\t"
-                "mov %%ecx, %2\n\t"
-                "mov %%ebx, 0b00000000111110001111100011111000\n\t"  // 0x00f8f8f8
-                "shr %%ecx, 1\n"
-
-                "conv15_loop:\n\t"
-                "mov %%eax, [%%esi]\n\t"
-                "mov %%edx, [%%esi+4]\n\t"
-
-                "and %%eax, %%ebx\n\t"
-                "and %%edx, %%ebx\n\t"
-
-                "shr %%ah, 3\n\t"
-                "shr %%dh, 3\n\t"
-                "shr %%ax, 3\n\t"
-                "shr %%dx, 3\n\t"
-                "ror %%eax, 10\n\t"
-                "ror %%edx, 10\n\t"
-                "shr %%ah, 1\n\t"
-                "shr %%dh, 1\n\t"
-                "mov %%al, %%ah\n\t"
-                "mov %%dl, %%dh\n\t"
-                "rol %%eax, 10\n\t"
-                "rol %%edx, 10\n\t"
-
-                "shl %%edx, 16\n\t"
-                "and %%eax, 0x0000ffff\n\t"
-                "add %%esi, 8\n\t"
-                "or %%eax, %%edx\n\t"
-                "mov [%%edi], %%eax\n\t"
-
-                "add %%edi, 4\n\t"
-                "dec %%ecx\n\t"
-                "jnz conv15_loop\n\t"
-                : /* no outputs */
-                : "m"(optr), "m"(inptr), "m"(mw)
-                : "eax", "ebx", "ecx", "esi", "edi");
-#endif  // _MSC_VER
-            inptr += w;
+    if (sy >= ey) {
+        return;
+    }
+    if (out->ddpfPixelFormat.dwRGBBitCount == 15
+        || out->ddpfPixelFormat.dwRGBBitCount == 16) {
+        const int count = min(w, out->lPitch / 2) & ~1;
+        if (count <= 0) {
+            return;
         }
-
-    } else if (out->ddpfPixelFormat.dwRGBBitCount == 16) {
-        int y;
-        int mw;
-        mw = min(w, out->lPitch / 2);
-        unsigned int* inptr = (unsigned int*)in + w * sy;
-        for (y = sy; y < ey; y++) {
-            unsigned char* optr = (unsigned char*)out->lpSurface + (y * out->lPitch);
-#ifdef _MSC_VER
-            __asm {
-        mov edi, optr
-        mov esi, inptr
-        mov ecx, mw
-        mov ebx, 00000000111110001111110011111000b
-        shr ecx, 1
-      conv16_loop:
-        mov eax,[esi]
-
-        mov edx,[esi+4]
-
-        and eax, ebx
-        and edx, ebx
-
-                     // RRRRR000GGGGGG00BBBBB000
-
-        shr ah,2  // RRRRR00000GGGGGGBBBBB000
-        shr dh,2
-
-        shr ax,3  // RRRRR00000000GGGGGGBBBBB
-        shr dx,3
-
-        ror eax,8  // GGGBBBBBRRRRR00000000GGG
-        ror edx,8
-
-        add al,ah  // GGGBBBBBRRRRR000RRRRRGGG
-        add dl,dh
-
-        rol eax,8  // RRRRR000RRRRRGGGGGGBBBBB
-
-        rol edx,8
-
-        shl edx, 16
-
-        and eax, 0x0000ffff
-        add esi,8
-
-        or eax, edx
-
-        mov [edi], eax
-
-        add edi, 4
-        dec ecx
-        jnz conv16_loop
+        const auto* inptr = (const uint8_t*)in + size_t(w) * sy * 4;
+        for (int y = sy; y < ey; y++) {
+            auto* optr = (uint8_t*)out->lpSurface + size_t(y) * out->lPitch;
+            if (out->ddpfPixelFormat.dwRGBBitCount == 15) {
+                draw_convert::rgb0_to_rgb16<false>(optr, inptr, count);
+            } else {
+                draw_convert::rgb0_to_rgb16<true>(optr, inptr, count);
             }
-#else   // _MSC_VER
-            __asm__ __volatile__(
-                "mov %%edi, %0\n\t"
-                "mov %%esi, %1\n\t"
-                "mov %%ecx, %2\n\t"
-                "mov %%ebx, 0b00000000111110001111110011111000\n\t"  // 0x00f8fcf8
-                "shr %%ecx, 1\n"
-
-                "conv16_loop:\n\t"
-                "mov %%eax, [%%esi]\n\t"
-                "mov %%edx, [%%esi+4]\n\t"
-
-                "and %%eax, %%ebx\n\t"
-                "and %%edx, %%ebx\n\t"
-
-                "shr %%ah, 2\n\t"
-                "shr %%dh, 2\n\t"
-                "shr %%ax, 3\n\t"
-                "shr %%dx, 3\n\t"
-                "ror %%eax, 8\n\t"
-                "ror %%edx, 8\n\t"
-                "add %%al, %%ah\n\t"
-                "add %%dl, %%dh\n\t"
-                "rol %%eax, 8\n\t"
-                "rol %%edx, 8\n\t"
-
-                "shl %%edx, 16\n\t"
-                "and %%eax, 0x0000ffff\n\t"
-                "add %%esi, 8\n\t"
-                "or %%eax, %%edx\n\t"
-                "mov [%%edi], %%eax\n\t"
-
-                "add %%edi, 4\n\t"
-                "dec %%ecx\n\t"
-                "jnz conv16_loop\n\t"
-                : /* no outputs */
-                : "m"(optr), "m"(inptr), "m"(mw)
-                : "eax", "ebx", "ecx", "esi", "edi");
-#endif  // _MSC_VER
-            inptr += w;
+            inptr += size_t(w) * 4;
         }
-
     } else if (out->ddpfPixelFormat.dwRGBBitCount == 24) {  // very unoptimized
         int y, x;
         int mw;
@@ -1537,11 +1084,7 @@ void DDraw_Exit(int which) {
                 g_overlay_init_ok = 0;
                 goto endfunc;
             }
-#ifndef NO_MMX
-            CopyRGBSurfaceToYUVSurfaceMMX(pd, &dd, g_overlay_fourcc);
-#else
             CopyRGBSurfaceToYUVSurface(pd, &dd, g_overlay_fourcc);
-#endif
             g_lpddsOverlay->Unlock(&dd);
             if (g_fs) {
                 unlocksurfaces();

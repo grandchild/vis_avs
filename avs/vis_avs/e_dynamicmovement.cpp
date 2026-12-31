@@ -35,7 +35,6 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "instance.h"
 
 #include <math.h>
-#include <mmintrin.h>
 
 #define PUT_INT(y)                   \
     data[pos] = (y) & 255;           \
@@ -302,9 +301,6 @@ void E_DynamicMovement::smp_render(int this_thread,
         yc_pos += yc_dpos;
         yseek = (yc_pos >> 16) - lypos;
         if (!yseek) {
-#ifndef NO_MMX
-            _mm_empty();
-#endif
             return;
         }
         lypos = yc_pos >> 16;
@@ -349,9 +345,6 @@ void E_DynamicMovement::smp_render(int this_thread,
                         xc_pos += xc_dpos;
                         seek = (xc_pos >> 16) - lpos;
                         if (!seek) {
-#ifndef NO_MMX
-                            _mm_empty();
-#endif
                             return;
                         }
                         lpos = xc_pos >> 16;
@@ -522,10 +515,6 @@ void E_DynamicMovement::smp_render(int this_thread,
             }
         }
     }
-
-#ifndef NO_MMX
-    _mm_empty();
-#endif
 }
 
 void DynamicMovement_Vars::register_(void* vm_context) {
