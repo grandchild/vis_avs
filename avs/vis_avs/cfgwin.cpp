@@ -1953,6 +1953,9 @@ void CfgWnd_Populate(int force) {
         if (g_hroot) {
             _do_add(hwnd, g_hroot, newt);
             SendMessage(hwnd, TVM_EXPAND, TVE_EXPAND, (long)g_hroot);
+            treeview_hack = 0;
+            HTREEITEM first_item = TreeView_GetChild(hwnd, g_hroot);
+            TreeView_SelectItem(hwnd, first_item ? first_item : g_hroot);
         }
         treeview_hack = 0;
     } else {
