@@ -19,11 +19,16 @@
 
 #define STR(x) #x
 
-#define LOAD_FUNC(NAMESPACE, LIB, PREFIX, FUNC)                                  \
-    if ((NAMESPACE::FUNC =                                                       \
-             (decltype(&PREFIX##_##FUNC))library_get(LIB, STR(PREFIX##_##FUNC))) \
-        == NULL) {                                                               \
-        NAMESPACE::load_error = STR(PREFIX##_##FUNC) " not in " #LIB;            \
-        return false;                                                            \
+#define LOAD_FUNC_(NAMESPACE, LIB, PREFIX, SEP, FUNC)                                \
+    if ((NAMESPACE::FUNC =                                                           \
+             (decltype(&PREFIX##SEP##FUNC))library_get(LIB, STR(PREFIX##SEP##FUNC))) \
+        == NULL) {                                                                   \
+        NAMESPACE::load_error = STR(PREFIX##SEP##FUNC) " not in " #LIB;              \
+        return false;                                                                \
     }
+#define LOAD_FUNC(NAMESPACE, LIB, PREFIX, FUNC) \
+    LOAD_FUNC_(NAMESPACE, LIB, PREFIX, _, FUNC)
+#define LOADFUNC(NAMESPACE, LIB, PREFIX, FUNC) \
+    LOAD_FUNC_(NAMESPACE, LIB, PREFIX, , FUNC)
 #define DEFINE_FUNC(NAMESPACE, PREFIX, FUNC) decltype(&PREFIX##_##FUNC) NAMESPACE::FUNC
+#define DEFINEFUNC(NAMESPACE, PREFIX, FUNC)  decltype(&PREFIX##FUNC) NAMESPACE::FUNC
