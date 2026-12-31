@@ -59,7 +59,6 @@ checksum = "c08606f8c3cbf4ce6ec8e28fb0014a2c086708fe954eaa885384a6165172e7e8"
 name = "avs-binding-macros"
 version = "0.1.0"
 dependencies = [
- "heck",
  "quote",
  "syn",
 ]
@@ -94,8 +93,6 @@ version = "0.1.0"
 dependencies = [
  "avs-binding-macros",
  "bindgen 0.71.1",
- "cmake",
- "libc",
 ]
 
 [[package]]
@@ -240,15 +237,6 @@ dependencies = [
  "glob",
  "libc",
  "libloading",
-]
-
-[[package]]
-name = "cmake"
-version = "0.1.54"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7caa3f9de89ddbe2c607f4101924c5abec803763ae9534e4f4d7d8f84aa81f0"
-dependencies = [
- "cc",
 ]
 
 [[package]]

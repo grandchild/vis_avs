@@ -85,7 +85,6 @@ the maintainer's normal author identity. Retain the actual committer identity.
 - Finish and describe the ALLCAPS commits on `dev`, then merge into `main`.
 - Text: prioritize fonts, size and placement over hinting; use the frozen reference in
   `experiments/text-baseline/`. User-selectable legacy code pages are deferred.
-- Finish the Rust library wrapper.
 - Replace remaining effects' inline assembly with SIMD intrinsics. Convolution matches
   20 Winamp frames for `../presets/convolution.avs`; broader edge-case coverage remains
   unverified. Texer2's scalar/SSE example renders agree, but Winamp comparisons differ;

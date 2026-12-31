@@ -5,6 +5,25 @@ use proc_macro::TokenStream;
 use quote::quote;
 use syn::{parse, Data, DeriveInput, Expr, Ident};
 
+#[proc_macro_attribute]
+pub fn serialize_ffi(_args: TokenStream, input: TokenStream) -> TokenStream {
+    let mut implementation = match syn::parse::<syn::ItemImpl>(input) {
+        Ok(implementation) => implementation,
+        Err(error) => return error.into_compile_error().into(),
+    };
+    for item in &mut implementation.items {
+        if let syn::ImplItem::Fn(function) = item {
+            function.block.stmts.insert(
+                0,
+                syn::parse_quote! {
+                    let _api_guard = crate::api_lock::ApiGuard::enter();
+                },
+            );
+        }
+    }
+    quote!(#implementation).into()
+}
+
 #[proc_macro_derive(FromCEnum)]
 pub fn from_c_enum_derive(input: TokenStream) -> TokenStream {
     match from_c_enum_derive_impl(input) {

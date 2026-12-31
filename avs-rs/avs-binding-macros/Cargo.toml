@@ -7,6 +7,5 @@ edition = "2021"
 proc-macro = true
 
 [dependencies]
-syn = "2"
+syn = { version = "2", features = ["full"] }
 quote = "1"
-heck = "0"
