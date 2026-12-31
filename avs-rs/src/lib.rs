@@ -61,12 +61,20 @@ impl Avs {
         beat_source: AvsBeatSource,
         log_file_path: Option<&str>,
     ) -> Result<Self, AvsError> {
+        let base_path = base_path
+            .map(CString::new)
+            .transpose()
+            .map_err(|_| AvsError::with_str("init: null byte in base path"))?;
+        let log_file_path = log_file_path
+            .map(CString::new)
+            .transpose()
+            .map_err(|_| AvsError::with_str("init: null byte in log file path"))?;
         let handle = unsafe {
             avs_init(
-                c_str_ptr_or_null(base_path),
+                base_path.as_ref().map_or(std::ptr::null(), |s| s.as_ptr()),
                 audio_source.to_value(),
                 beat_source.to_value(),
-                c_str_ptr_or_null(log_file_path),
+                log_file_path.as_ref().map_or(std::ptr::null(), |s| s.as_ptr()),
             )
         };
         if handle == 0 {
@@ -1479,12 +1487,6 @@ impl std::ops::IndexMut<usize> for AvsConfigParameter {
         }
         &mut self.cached_nested_configs[index]
     }
-}
-
-fn c_str_ptr_or_null(string: Option<&str>) -> *const i8 {
-    string
-        .and_then(|s| CString::new(s).ok())
-        .map_or(std::ptr::null(), |cstr| cstr.as_ptr())
 }
 
 fn str_from_c_lossy_or_empty(cstr: *const i8) -> String {
