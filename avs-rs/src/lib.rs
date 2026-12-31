@@ -704,7 +704,7 @@ impl PartialEq for AvsConfigParameter {
     }
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct AvsColor {
     pub r: f32,
     pub g: f32,
@@ -715,11 +715,30 @@ pub struct AvsColor {
 impl From<u64> for AvsColor {
     fn from(value: u64) -> Self {
         AvsColor {
-            r: ((value >> 24) & 0xff) as f32 / 255.0,
-            g: ((value >> 16) & 0xff) as f32 / 255.0,
-            b: ((value >> 8) & 0xff) as f32 / 255.0,
-            a: (value & 0xff) as f32 / 255.0,
+            r: ((value >> 16) & 0xff) as f32 / 255.0,
+            g: ((value >> 8) & 0xff) as f32 / 255.0,
+            b: (value & 0xff) as f32 / 255.0,
+            a: ((value >> 24) & 0xff) as f32 / 255.0,
         }
+    }
+}
+
+impl TryFrom<&AvsColor> for u64 {
+    type Error = AvsError;
+
+    fn try_from(color: &AvsColor) -> Result<Self, Self::Error> {
+        let mut packed = 0;
+        for (channel, shift) in
+            [(color.r, 16), (color.g, 8), (color.b, 0), (color.a, 24)]
+        {
+            if !channel.is_finite() || !(0.0..=1.0).contains(&channel) {
+                return Err(AvsError::with_str(
+                    "Color channels must be finite and between 0 and 1",
+                ));
+            }
+            packed |= ((channel * 255.0).round() as u64) << shift;
+        }
+        Ok(packed)
     }
 }
 
@@ -976,11 +995,7 @@ impl AvsConfigParameter {
                         self.nested_config_path.as_ptr(),
                     )
                 };
-                let r = (int_color & 0xFF) as f32 / 255.0;
-                let g = ((int_color >> 8) & 0xFF) as f32 / 255.0;
-                let b = ((int_color >> 16) & 0xFF) as f32 / 255.0;
-                let a = ((int_color >> 24) & 0xFF) as f32 / 255.0;
-                Ok(AvsConfigValue::Color(AvsColor { r, g, b, a }))
+                Ok(AvsConfigValue::Color(int_color.into()))
             }
             AvsParameterType::String => {
                 let value_ptr = unsafe {
@@ -1100,16 +1115,8 @@ impl AvsConfigParameter {
                 }
                 let slice =
                     unsafe { slice::from_raw_parts(array_ptr, length_out as usize) };
-                let colors: Vec<AvsColor> = slice
-                    .iter()
-                    .map(|&int_color| {
-                        let r = (int_color & 0xFF) as f32 / 255.0;
-                        let g = ((int_color >> 8) & 0xFF) as f32 / 255.0;
-                        let b = ((int_color >> 16) & 0xFF) as f32 / 255.0;
-                        let a = ((int_color >> 24) & 0xFF) as f32 / 255.0;
-                        AvsColor { r, g, b, a }
-                    })
-                    .collect();
+                let colors: Vec<AvsColor> =
+                    slice.iter().map(|&int_color| int_color.into()).collect();
                 Ok(AvsConfigValue::ColorArray(colors))
             }
         }
@@ -1245,10 +1252,7 @@ impl AvsConfigParameter {
             },
             AvsParameterType::Color => match value {
                 AvsConfigValue::Color(v) => {
-                    let color_int = (v.a as u64) << 24
-                        | (v.r as u64) << 16
-                        | (v.g as u64) << 8
-                        | (v.b as u64);
+                    let color_int = u64::try_from(&v)?;
                     let success = unsafe {
                         avs_parameter_set_color(
                             self.avs,
