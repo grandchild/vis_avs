@@ -80,14 +80,15 @@ the maintainer's normal author identity. Retain the actual committer identity.
 > not invent follow-up work to replace removed items. If nothing remains under a
 > heading, remove the heading.
 
-- Partition outstanding working-tree changes with the maintainer; commit ready work and
-  decide where unfinished/temporary work belongs outside the working tree.
+- Resolve remaining untracked files with the maintainer; do not discard artwork or
+  personal tooling without approval.
 - Text: prioritize fonts, size and placement over hinting; use the frozen reference in
   `experiments/text-baseline/`. User-selectable legacy code pages are deferred.
 - Validate Winamp rendering/display compatibility: broaden Convolution coverage beyond
   `../presets/convolution.avs`, align Texer2 audio before judging pixel differences, and
   exercise the Windows display paths on real DirectDraw hardware.
 - Make Linux audio reliable, then enable CLI preset + audio-file → video rendering.
-  Windows audio work is parked; leave the unfinished WASAPI changes untouched.
+- Validate WASAPI loopback capture on Windows: silence, device selection, startup and
+  shutdown, and endpoint loss/recovery. Runtime capture remains untested.
 - Design and establish module-level unit/functional testing. No framework is
   established; its design remains undecided.

@@ -207,6 +207,7 @@ if(WIN32)
     endif()
 
     target_link_libraries(libavs
+        ole32
         rpcrt4 # UUIDs
     )
 
@@ -221,6 +222,7 @@ if(WIN32)
         target_link_libraries(vis_avs
             ddraw  # draw.cpp includes ddraw.h
                    # https://docs.microsoft.com/en-us/windows/win32/api/ddraw/nf-ddraw-directdrawcreate
+            ole32
             rpcrt4 # UUIDs
         )
 

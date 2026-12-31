@@ -116,7 +116,9 @@ static const pw_stream_events stream_events = []() {
     return events;
 }();
 
-AVS_Audio_Input* audio_in_start(avs_audio_input_handler callback, void* data) {
+AVS_Audio_Input* audio_in_start(avs_audio_input_handler callback,
+                                void* data,
+                                const char*) {
     if (callback == nullptr) {
         return nullptr;
     }
@@ -188,7 +190,9 @@ void audio_in_stop(AVS_Audio_Input* audio_in) { delete (LibPipewire*)audio_in; }
 
 #else  // NO_PIPEWIRE
 
-AVS_Audio_Input* audio_in_start(avs_audio_input_handler, void*) { return nullptr; }
+AVS_Audio_Input* audio_in_start(avs_audio_input_handler, void*, const char*) {
+    return nullptr;
+}
 void audio_in_stop(AVS_Audio_Input*) {}
 
 #endif

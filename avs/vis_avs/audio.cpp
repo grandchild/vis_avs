@@ -267,7 +267,12 @@ void Audio::capture_handler(void* data,
 
 void Audio::audio_in_start() {
     if (this->audio_in == nullptr) {
+#ifdef _WIN32
+        this->audio_in =
+            ::audio_in_start(capture_handler, this, selected_device.c_str());
+#else
         this->audio_in = ::audio_in_start(capture_handler, this);
+#endif
     }
 }
 
@@ -277,3 +282,53 @@ void Audio::audio_in_stop() {
         this->audio_in = nullptr;
     }
 }
+
+#ifdef _WIN32
+int32_t Audio::device_count() {
+    input_error.clear();
+    if (!devices_loaded && device_names() == nullptr) {
+        return -1;
+    }
+    return int32_t(input_devices.size());
+}
+
+const char* const* Audio::device_names() {
+    input_error.clear();
+    input_names.clear();
+    devices_loaded = false;
+    if (!::audio_in_devices(input_devices) || input_devices.size() > INT32_MAX) {
+        input_error = "WASAPI playback device enumeration failed";
+        return nullptr;
+    }
+    for (const auto& device : input_devices) {
+        input_names.push_back(device.name.c_str());
+    }
+    input_names.push_back(nullptr);
+    devices_loaded = true;
+    return input_names.data();
+}
+
+bool Audio::device_set(int32_t index) {
+    input_error.clear();
+    if (device_count() < 0) {
+        return false;
+    }
+    if (index < 0 || size_t(index) >= input_devices.size()) {
+        input_error = "Invalid WASAPI playback device index";
+        return false;
+    }
+    const auto& id = input_devices[index].id;
+    if (audio_in && selected_device == id) {
+        return true;
+    }
+    audio_in_stop();
+    audio_in = ::audio_in_start(capture_handler, this, id.c_str());
+    if (!audio_in) {
+        audio_in_start();
+        input_error = "Failed to start WASAPI playback capture";
+        return false;
+    }
+    selected_device = id;
+    return true;
+}
+#endif

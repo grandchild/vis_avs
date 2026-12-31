@@ -16,7 +16,13 @@ typedef void (*avs_audio_input_handler)(void* data,
                                         size_t samples_per_second,
                                         uint32_t num_samples);
 
-AVS_Audio_Input* audio_in_start(avs_audio_input_handler callback, void* data);
+struct AudioInputDevice {
+    std::string id;
+    std::string name;
+};
+
+AVS_Audio_Input* audio_in_start(avs_audio_input_handler callback,
+                                void* data,
+                                const char* device_id = nullptr);
 void audio_in_stop(AVS_Audio_Input* audio_in);
-std::vector<std::string> audio_in_devices();
-bool audio_in_select_device(uint32_t device_index);
+bool audio_in_devices(std::vector<AudioInputDevice>& devices);
