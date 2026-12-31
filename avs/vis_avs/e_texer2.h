@@ -262,6 +262,8 @@ struct Texer2_Vars : public Variables {
 class E_Texer2 : public Programmable_Effect<Texer2_Info, Texer2_Config, Texer2_Vars> {
    public:
     E_Texer2(AVS_Instance* avs);
+    E_Texer2(const E_Texer2& other);
+    E_Texer2& operator=(const E_Texer2&) = delete;
     virtual ~E_Texer2();
     virtual int render(char visdata[2][2][576],
                        int is_beat,
@@ -272,6 +274,7 @@ class E_Texer2 : public Programmable_Effect<Texer2_Info, Texer2_Config, Texer2_V
     virtual void load_legacy(unsigned char* data, int len);
     virtual int save_legacy(unsigned char* data);
     virtual E_Texer2* clone() { return new E_Texer2(*this); }
+    virtual void on_load();
 
     void find_image_files();
     void clear_image_files();

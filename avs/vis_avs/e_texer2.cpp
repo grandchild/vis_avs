@@ -10,6 +10,7 @@
 
 #include "../util.h"
 
+#include <algorithm>
 #include <math.h>
 #include <stdio.h>
 
@@ -97,6 +98,32 @@ E_Texer2::E_Texer2(AVS_Instance* avs)
     this->load_image();
 }
 
+E_Texer2::E_Texer2(const E_Texer2& other)
+    : Programmable_Effect(other),
+      iw(0),
+      ih(0),
+      image_normal(NULL),
+      image_flipped(NULL),
+      image_mirrored(NULL),
+      image_rot180(NULL),
+      image_lock(lock_init()) {
+    lock_lock(other.image_lock);
+    this->iw = other.iw;
+    this->ih = other.ih;
+    const size_t count = size_t(this->iw) * this->ih;
+    if (count != 0) {
+        this->image_normal = new pixel_rgb0_8[count];
+        this->image_flipped = new pixel_rgb0_8[count];
+        this->image_mirrored = new pixel_rgb0_8[count];
+        this->image_rot180 = new pixel_rgb0_8[count];
+        std::copy_n(other.image_normal, count, this->image_normal);
+        std::copy_n(other.image_flipped, count, this->image_flipped);
+        std::copy_n(other.image_mirrored, count, this->image_mirrored);
+        std::copy_n(other.image_rot180, count, this->image_rot180);
+    }
+    lock_unlock(other.image_lock);
+}
+
 E_Texer2::~E_Texer2() {
     lock_lock(this->image_lock);
     if (this->image_normal) {
@@ -128,17 +155,19 @@ void E_Texer2::find_image_files() {
 void E_Texer2::clear_image_files() { this->filenames.clear(); }
 
 void E_Texer2::delete_image() {
-    if (this->image_normal) {
-        iw = 0;
-        ih = 0;
-        delete this->image_normal;
-        delete this->image_flipped;
-        delete this->image_mirrored;
-        delete this->image_rot180;
-    }
+    delete[] this->image_normal;
+    delete[] this->image_flipped;
+    delete[] this->image_mirrored;
+    delete[] this->image_rot180;
+    this->image_normal = nullptr;
+    this->image_flipped = nullptr;
+    this->image_mirrored = nullptr;
+    this->image_rot180 = nullptr;
+    this->iw = 0;
+    this->ih = 0;
 }
 
-extern unsigned char rawData[1323];  // example pic
+extern unsigned char rawData[];  // example pic
 void E_Texer2::load_image() {
     lock_lock(this->image_lock);
     if (this->image_normal) {
@@ -199,10 +228,12 @@ void E_Texer2::load_default_image() {
     this->image_rot180 = new pixel_rgb0_8[this->iw * this->ih];
     for (int i = 0; i < this->iw * this->ih; ++i) {
         // the default image is symmetrical in all directions
-        image_normal[i] = *(int*)&rawData[i * 3];
-        image_flipped[i] = *(int*)&rawData[i * 3];
-        image_mirrored[i] = *(int*)&rawData[i * 3];
-        image_rot180[i] = *(int*)&rawData[i * 3];
+        pixel_rgb0_8 pixel;
+        memcpy(&pixel, &rawData[i * 3], sizeof(pixel));
+        image_normal[i] = pixel;
+        image_flipped[i] = pixel;
+        image_mirrored[i] = pixel;
+        image_rot180[i] = pixel;
     }
 }
 
@@ -1716,6 +1747,11 @@ void Texer2_Vars::init(int w, int h, int is_beat, va_list extra_args) {
     *this->green = 1.0f;
     *this->blue = 1.0f;
     *this->skip = 0.0f;
+}
+
+void E_Texer2::on_load() {
+    this->need_full_recompile();
+    this->load_image();
 }
 
 void E_Texer2::load_legacy(unsigned char* data, int len) {
