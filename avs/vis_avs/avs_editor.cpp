@@ -91,7 +91,8 @@ static inline void set_out(T* length_out, T value) {
 static inline std::vector<int64_t> make_parameter_tree_path(
     uint32_t list_depth,
     const int64_t* list_indices) {
-    return std::vector<int64_t>(list_indices, list_indices + list_depth);
+    return list_depth ? std::vector<int64_t>(list_indices, list_indices + list_depth)
+                      : std::vector<int64_t>{};
 }
 
 AVS_EDITOR_API
@@ -616,7 +617,7 @@ const int64_t* avs_parameter_get_int_array(AVS_Handle avs,
         return NULL;
     }
     auto parameter_path = make_parameter_tree_path(list_depth, list_indices);
-    auto array = _component->get_int_array(_parameter, parameter_path);
+    const auto& array = _component->get_int_array(_parameter, parameter_path);
     *length_out = array.size();
     return array.data();
 }
@@ -635,7 +636,7 @@ const double* avs_parameter_get_float_array(AVS_Handle avs,
         return NULL;
     }
     auto parameter_path = make_parameter_tree_path(list_depth, list_indices);
-    auto array = _component->get_float_array(_parameter, parameter_path);
+    const auto& array = _component->get_float_array(_parameter, parameter_path);
     *length_out = array.size();
     return array.data();
 }
@@ -654,7 +655,7 @@ const uint64_t* avs_parameter_get_color_array(AVS_Handle avs,
         return NULL;
     }
     auto parameter_path = make_parameter_tree_path(list_depth, list_indices);
-    auto array = _component->get_color_array(_parameter, parameter_path);
+    const auto& array = _component->get_color_array(_parameter, parameter_path);
     *length_out = array.size();
     return array.data();
 }
@@ -748,7 +749,8 @@ bool avs_parameter_list_element_add(AVS_Handle avs,
     return _component->parameter_list_entry_add(
         _parameter,
         before,
-        std::vector<AVS_Parameter_Value>(values, values + values_length),
+        values_length ? std::vector<AVS_Parameter_Value>(values, values + values_length)
+                      : std::vector<AVS_Parameter_Value>{},
         make_parameter_tree_path(list_depth, list_indices));
 }
 AVS_EDITOR_API
@@ -775,7 +777,7 @@ bool avs_parameter_list_element_move(AVS_Handle avs,
     }
     if (_parameter->type != AVS_PARAM_LIST) {
         instance->error = "Parameter is not of list type";
-        return -1;
+        return false;
     }
     return _component->parameter_list_entry_move(
         _parameter,
@@ -806,7 +808,7 @@ bool avs_parameter_list_element_remove(AVS_Handle avs,
     }
     if (_parameter->type != AVS_PARAM_LIST) {
         instance->error = "Parameter is not of list type";
-        return -1;
+        return false;
     }
     return _component->parameter_list_entry_remove(
         _parameter, remove_index, make_parameter_tree_path(list_depth, list_indices));
