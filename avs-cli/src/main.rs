@@ -347,7 +347,7 @@ fn render_video(
     _framerate: f32,
     _output_video_path: &str,
 ) -> Result<()> {
-    todo!();
+    bail!("Video rendering is not implemented")
 }
 
 fn print_effect_lib(avs: Avs) -> Result<()> {
