@@ -56,6 +56,8 @@ When committing use one of the existing tag prefixes, discoverable through
   git log --oneline | rg '\[\w+\]' -o | sort | uniq -c | sort -rh
 which also shows usage (don't use rarely-used tags without very good reason).
 
+Ideally keep summary line below 60chars, wrap body lines to 70chars.
+
 Levels of git-trailers should describe the maintainer's contribution and review.
 If committing yourself and not already instructed, ask which level is appropriate.
 
@@ -79,9 +81,7 @@ the maintainer's normal author identity. Retain the actual committer identity.
 > heading, remove the heading.
 
 - Partition outstanding working-tree changes with the maintainer; commit ready work and
-  decide where unfinished/temporary work belongs outside the working tree. Keep the
-  pending Test effect registration out of comparison builds: its legacy ID 0 shadows
-  Simple.
+  decide where unfinished/temporary work belongs outside the working tree.
 - Text: prioritize fonts, size and placement over hinting; use the frozen reference in
   `experiments/text-baseline/`. User-selectable legacy code pages are deferred.
 - Validate Winamp rendering/display compatibility: broaden Convolution coverage beyond
