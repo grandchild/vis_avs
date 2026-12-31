@@ -210,7 +210,7 @@ fn run_minifb_backend(
         avs.input_mouse_button_set(2, window.get_mouse_down(MouseButton::Middle))?;
         let mut keys: [bool; 256] = [false; 256];
         for key in window.get_keys() {
-            for k in keyboard_map.from_minifb(key) {
+            for k in keyboard_map.translate_minifb(key) {
                 keys[k as usize] = true;
             }
         }

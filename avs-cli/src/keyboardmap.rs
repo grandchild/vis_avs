@@ -167,10 +167,7 @@ const MINIFB_TO_KEY: [(MinifbKey, (Key, Option<Key>)); 106] = [
     (MinifbKey::LeftShift, (Key::ShiftLeft, Some(Key::Shift))),
     (MinifbKey::RightShift, (Key::ShiftRight, Some(Key::Shift))),
     (MinifbKey::LeftCtrl, (Key::ControlLeft, Some(Key::Control))),
-    (
-        MinifbKey::RightCtrl,
-        (Key::ControlRight, Some(Key::Control)),
-    ),
+    (MinifbKey::RightCtrl, (Key::ControlRight, Some(Key::Control))),
     (MinifbKey::NumPad0, (Key::NumNumber(0), None)),
     (MinifbKey::NumPad1, (Key::NumNumber(1), None)),
     (MinifbKey::NumPad2, (Key::NumNumber(2), None)),
@@ -337,7 +334,7 @@ impl AvsKeyboardMap {
         }
     }
 
-    pub fn from_minifb(&self, key: MinifbKey) -> Vec<u8> {
+    pub fn translate_minifb(&self, key: MinifbKey) -> Vec<u8> {
         let mut result: Vec<u8> = vec![];
         match self.minifb_to_key.get(&key) {
             Some((specific, Some(generic))) => {
