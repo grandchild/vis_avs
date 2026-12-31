@@ -52,3 +52,12 @@ Linux32:
     paths:
       - build_linux32/*.so
       - build_linux32/avs
+
+Linux64:
+  <<: *build_base
+  script:
+    - .ci/tasks.sh build-linux64
+  artifacts:
+    paths:
+      - build_linux64/*.so
+      - build_linux64/avs
