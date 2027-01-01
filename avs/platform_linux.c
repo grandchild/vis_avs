@@ -41,13 +41,11 @@ double timer_us_precision() {
 const char* current_date_str() {
     static char date_str[11];
     time_t t = time(NULL);
-    struct tm date = *localtime(&t);
-    snprintf(date_str,
-             11,
-             "%04d-%02d-%02d",
-             date.tm_year + 1900,
-             date.tm_mon + 1,
-             date.tm_mday);
+    struct tm date;
+    if (localtime_r(&t, &date) == NULL
+        || strftime(date_str, sizeof(date_str), "%Y-%m-%d", &date) == 0) {
+        date_str[0] = '\0';
+    }
     return date_str;
 }
 
@@ -240,13 +238,36 @@ void signal_destroy(signal_t* signal) { NspeDestroyEvent(signal); }
 
 // TODO
 //*
+typedef struct {
+    uint32_t (*func)(void*);
+    void* data;
+} thread_start_t;
+
+static void* thread_start(void* data) {
+    thread_start_t start = *(thread_start_t*)data;
+    free(data);
+    return (void*)(uintptr_t)start.func(start.data);
+}
+
 thread_t* thread_create(uint32_t (*func)(void* data), void* data) {
     pthread_t* thread = malloc(sizeof(pthread_t));
-    pthread_create(thread, NULL, (void* (*)(void*))func, data);
+    thread_start_t* start = malloc(sizeof(thread_start_t));
+    if (thread == NULL || start == NULL) {
+        free(thread);
+        free(start);
+        return NULL;
+    }
+    *start = (thread_start_t){func, data};
+    if (pthread_create(thread, NULL, thread_start, start) != 0) {
+        free(thread);
+        free(start);
+        return NULL;
+    }
     return (thread_t*)thread;
 }
 thread_t* thread_current() { return (thread_t*)pthread_self(); }
 bool thread_join(thread_t* thread, int32_t wait_ms) {
+    (void)wait_ms;
     pthread_t* pthread = (pthread_t*)thread;
     // if (wait_ms == WAIT_INFINITE) {
     pthread_join(*pthread, NULL);
@@ -301,16 +322,14 @@ int create_directory(const char* path) { return mkdir(path, 0777) != 0; }
 /* memory read-write-exec */
 
 void mem_mark_rwx(void* block, size_t length) {
-    static int pagesize = 0;
-    if (!pagesize) {
-        pagesize = sysconf(_SC_PAGESIZE);
-        if (!pagesize) {
-            pagesize = 4096;
-        }
+    long pagesize = sysconf(_SC_PAGESIZE);
+    if (pagesize <= 0) {
+        pagesize = 4096;
     }
-    void* block_aligned = (void*)(((unsigned int)block) & ~(pagesize - 1));
+    uintptr_t alignment_mask = ~((uintptr_t)pagesize - 1);
+    void* block_aligned = (void*)((uintptr_t)block & alignment_mask);
     size_t length_aligned =
-        (((unsigned int)block + length + pagesize - 1) & ~(pagesize - 1))
-        - (unsigned int)block_aligned;
+        (((uintptr_t)block + length + pagesize - 1) & alignment_mask)
+        - (uintptr_t)block_aligned;
     mprotect((void*)block_aligned, length_aligned, PROT_WRITE | PROT_READ | PROT_EXEC);
 }

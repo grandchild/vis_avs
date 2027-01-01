@@ -39,10 +39,15 @@ double timer_us_precision() {
 }
 
 const char* current_date_str() {
-    static char date_str[11];
+    static char date_str[18];
     SYSTEMTIME date;
     GetLocalTime(&date);
-    snprintf(date_str, 11, "%04d-%02d-%02d", date.wYear, date.wMonth, date.wDay);
+    snprintf(date_str,
+             sizeof(date_str),
+             "%04d-%02d-%02d",
+             date.wYear,
+             date.wMonth,
+             date.wDay);
     return date_str;
 }
 
@@ -187,10 +192,10 @@ int create_directory(const char* path) { return CreateDirectory(path, NULL); }
 /* memory read-write-exec */
 
 void mem_mark_rwx(void* block, size_t length) {
-    unsigned int alignment_mask = ~4095;
-    void* block_aligned = (void*)((unsigned int)block & alignment_mask);
-    size_t length_aligned = (((unsigned int)block + length + 4095) & alignment_mask)
-                            - (unsigned int)block_aligned;
+    uintptr_t alignment_mask = ~(uintptr_t)4095;
+    void* block_aligned = (void*)((uintptr_t)block & alignment_mask);
+    size_t length_aligned = (((uintptr_t)block + length + 4095) & alignment_mask)
+                            - (uintptr_t)block_aligned;
     VirtualProtect(block_aligned, length_aligned, PAGE_EXECUTE_READWRITE, NULL);
 }
 
