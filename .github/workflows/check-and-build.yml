@@ -110,20 +110,20 @@ jobs:
 
       - name: Install dependencies
         run: |-
+          sudo dpkg --add-architecture i386
           deps=(
             gcc-multilib
             g++-multilib
-            libavformat-dev
-            libavcodec-dev
-            libswscale-dev
-            libpipewire-0.3-dev
-            libfontconfig-dev
-            libfreetype-dev
+            libavformat-dev:i386
+            libavcodec-dev:i386
+            libswscale-dev:i386
+            libpipewire-0.3-dev:i386
+            libfontconfig-dev:i386
+            libfreetype-dev:i386
+            uuid-dev:i386
             nasm
-            autoconf gettext flex bison libtool autopoint  # for util-linux/libuuid
           )
           sudo apt update && sudo apt install --yes "${deps[@]}"
-          .ci/tasks.sh build-libuuid-32bit install
 
       - name: Install Rust toolchain if rustup available
         run: |-
