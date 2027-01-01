@@ -286,12 +286,7 @@ E_Example::E_Example(AVS_Instance* avs) : Configurable_Effect(avs) {}
  * Return 1 if you're writing to `fbout`, or 0 if you're writing to `framebuffer`
  * directly.
  */
-int E_Example::render(char visdata[2][2][576],
-                      int is_beat,
-                      int* framebuffer,
-                      int* fbout,
-                      int w,
-                      int h) {
+int E_Example::render(char[2][2][576], int, int* framebuffer, int*, int w, int h) {
     // Draw a horizontal line of dots in the color specified by the config.
     int* fb_at_y = &framebuffer[h / 2 * w];
     for (int i = 1; i <= this->config.dots; i++) {

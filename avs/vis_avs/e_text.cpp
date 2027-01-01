@@ -675,7 +675,6 @@ void E_Text::on_load() { this->on_font(); }
 void E_Text::load_legacy(unsigned char* data, int len) {
     char* str_data = (char*)data;
     int pos = 0;
-    int size = 0;
     updating = true;
     forceredraw = 1;
     if (len - pos >= 4) {

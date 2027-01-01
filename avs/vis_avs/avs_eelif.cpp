@@ -197,7 +197,7 @@ void AVS_EEL_IF_init(AVS_Instance* avs) {
     NSEEL_addfunc_retval("getkbmouse", 1, NSEEL_PProc_THIS, (void*)getmouse);
     avs->eel_state.log_errors = true;
 }
-void AVS_EEL_IF_quit(AVS_Instance* avs) { NSEEL_quit(); }
+void AVS_EEL_IF_quit(AVS_Instance*) { NSEEL_quit(); }
 
 NSEEL_CODEHANDLE AVS_EEL_IF_Compile(AVS_Instance* avs,
                                     NSEEL_VMCTX context,
@@ -222,7 +222,7 @@ NSEEL_CODEHANDLE AVS_EEL_IF_Compile(AVS_Instance* avs,
 
 void AVS_EEL_IF_Execute(AVS_Instance* avs,
                         NSEEL_CODEHANDLE handle,
-                        char visdata[2][2][AUDIO_BUFFER_LEN]) {
+                        char[2][2][AUDIO_BUFFER_LEN]) {
     if (handle) {
         avs->audio.to_legacy_visdata(avs->eel_state.visdata);
         NSEEL_code_execute(handle);

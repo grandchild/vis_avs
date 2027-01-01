@@ -63,7 +63,7 @@ typedef struct {
 // make this whole construct thread-safe.
 static thread_local ftw_data_t ftw_data;
 
-int ftw_callback(const char* file_path, const struct stat* file_info, int file_type) {
+int ftw_callback(const char* file_path, const struct stat*, int file_type) {
     if (file_type == FTW_F
         && matches_file_suffix(
             std::string(file_path), ftw_data.extensions, ftw_data.num_extensions)) {

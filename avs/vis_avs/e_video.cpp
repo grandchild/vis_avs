@@ -72,7 +72,7 @@ E_Video::E_Video(AVS_Instance* avs)
 
 E_Video::~E_Video() { close_file(); }
 
-static void add_file_callback(const char* file, void* data) {
+static void add_file_callback(const char* file, void*) {
     E_Video::filenames.emplace_back(file);
 }
 
@@ -143,7 +143,6 @@ int E_Video::render(char[2][2][576],
                     int* fbout,
                     int w,
                     int h) {
-    int i, j;
     int persist_count = 0;
 
     if (!this->loaded || !this->enabled || this->video->length <= 0

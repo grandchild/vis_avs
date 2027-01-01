@@ -49,6 +49,7 @@ bool _fallback_load_bmp(const char* filename, AVS_Image* image) {
     return true;
 #else
     // TODO [feature]: Load exotic BMP formats with some other library if not on Win32.
+    (void)filename, (void)image;
     return false;
 #endif
 }

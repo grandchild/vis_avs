@@ -183,7 +183,6 @@ int E_Picture2::render(char[2][2][576],
             ? (this->config.on_beat_bilinear ? this->work_image_bilinear
                                              : this->work_image)
             : (this->config.bilinear ? this->work_image_bilinear : this->work_image);
-    uint32_t wh = uw * uh;
     // TODO [performance]: optimize with 4px at once
     switch (is_beat ? this->config.on_beat_blend_mode : this->config.blend_mode) {
         case P2_BLEND_REPLACE: blend_replace(src, dest, uw, uh); break;

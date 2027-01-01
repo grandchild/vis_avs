@@ -176,7 +176,7 @@ int32_t AVS_Instance::audio_device_count() { return 1; }
 
 const char* const* AVS_Instance::audio_device_names() { return this->audio_devices; }
 
-void AVS_Instance::audio_device_set(int32_t device) {}
+void AVS_Instance::audio_device_set(int32_t) {}
 
 bool AVS_Instance::preset_load_file(const char* file_path, bool with_transition) {
     bool success = false;
@@ -219,7 +219,7 @@ bool AVS_Instance::preset_load_file(const char* file_path, bool with_transition)
     return success;
 }
 
-bool AVS_Instance::preset_load(const std::string& preset, bool with_transition) {
+bool AVS_Instance::preset_load(const std::string& preset, bool) {
     try {
         auto preset_root = json::parse(preset, nullptr, true, true);
         this->clear_secondary();
@@ -319,7 +319,7 @@ int AVS_Instance::preset_save_file_legacy(const char* file_path) {
     return result;
 }
 
-const char* AVS_Instance::preset_save(bool as_remix, bool indent) {
+const char* AVS_Instance::preset_save(bool as_remix, bool) {
     json j;
     j["preset format version"] = "0";
     j["avs version"] = "2.81.4";
@@ -395,13 +395,13 @@ void* AVS_Instance::get_buffer(size_t, size_t, int32_t buffer_num, bool) {
 int64_t AVS_Instance::get_current_time_in_ms() { return this->current_time_in_ms; }
 
 bool AVS_Instance::get_key_state(uint32_t key) {
-    if (key >= 0 && key < sizeof(this->key_states) / sizeof(this->key_states[0])) {
+    if (key < sizeof(this->key_states) / sizeof(this->key_states[0])) {
         return this->key_states[key];
     }
     return false;
 }
 bool AVS_Instance::set_key_state(uint32_t key, bool state) {
-    if (key >= 0 && key < sizeof(this->key_states) / sizeof(this->key_states[0])) {
+    if (key < sizeof(this->key_states) / sizeof(this->key_states[0])) {
         this->key_states[key] = state;
         return true;
     }
@@ -418,17 +418,15 @@ void AVS_Instance::set_mouse_pos(double x, double y) {
     this->mouse_y = y;
 }
 bool AVS_Instance::get_mouse_button_state(uint32_t button) {
-    if (button >= 0
-        && button < sizeof(this->mouse_button_states)
-                        / sizeof(this->mouse_button_states[0])) {
+    if (button
+        < sizeof(this->mouse_button_states) / sizeof(this->mouse_button_states[0])) {
         return this->mouse_button_states[button];
     }
     return false;
 }
 bool AVS_Instance::set_mouse_button_state(uint32_t button, bool state) {
-    if (button >= 0
-        && button < sizeof(this->mouse_button_states)
-                        / sizeof(this->mouse_button_states[0])) {
+    if (button
+        < sizeof(this->mouse_button_states) / sizeof(this->mouse_button_states[0])) {
         this->mouse_button_states[button] = state;
         return true;
     }

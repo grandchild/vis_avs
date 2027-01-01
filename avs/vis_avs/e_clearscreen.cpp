@@ -67,7 +67,6 @@ int E_ClearScreen::render(char[2][2][576],
                           int*,
                           int w,
                           int h) {
-    int i = w * h;
     auto p = (uint32_t*)framebuffer;
 
     if (this->config.only_first && frame_counter) {

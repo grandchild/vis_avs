@@ -116,15 +116,6 @@ static json split_string_lines(const std::string& str) {
     return lines;
 }
 
-static std::string& replace_lf_newlines_with_crlf_for_winamp_ui(std::string& str) {
-    for (uint64_t i = 0; i < str.size(); i++) {
-        if (str[i] == '\n') {
-            str.insert(i, "\r");
-        }
-    }
-    return str;
-}
-
 static std::string join_string_lines(const json& str, const char* nl = "\n") {
     if (str.is_string()) {
         return str;

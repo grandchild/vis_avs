@@ -305,7 +305,6 @@ int E_EffectList::render(char visdata[2][2][576],
 
     // blend parent framebuffer into current, if necessary
     if (!is_preinit) {
-        int x = w * h;
         uint32_t* tfb = (uint32_t*)framebuffer;
         uint32_t* dest = (uint32_t*)this->list_framebuffer;
         int64_t use_blendin = this->config.input_blend_mode;
@@ -355,7 +354,6 @@ int E_EffectList::render(char visdata[2][2][576],
     }
 
     int buffer_parity = 0;
-    int x;
     int line_blend_mode_save = g_line_blend_mode;
     if (!is_preinit) {
         g_line_blend_mode = 0;

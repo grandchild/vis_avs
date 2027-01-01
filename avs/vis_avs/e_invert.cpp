@@ -37,12 +37,13 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 E_Invert::E_Invert(AVS_Instance* avs) : Configurable_Effect(avs) {}
 E_Invert::~E_Invert() {}
 
+#ifndef SIMD_MODE_X86_SSE
 static void render_c(int* framebuffer, int length) {
     for (int i = 0; i < length; i++) {
         framebuffer[i] ^= 0xffffff;
     }
 }
-
+#else
 static void render_simd(int* framebuffer, int length) {
     __m128i mask = _mm_set1_epi32(0xffffff);
     for (int i = 0; i < length; i += 4) {
@@ -51,6 +52,7 @@ static void render_simd(int* framebuffer, int length) {
         _mm_storeu_si128((__m128i*)&framebuffer[i], four_px);
     }
 }
+#endif
 
 int E_Invert::render(char[2][2][576],
                      int is_beat,
