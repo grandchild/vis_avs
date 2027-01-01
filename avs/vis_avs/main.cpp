@@ -144,7 +144,6 @@ static void config(struct winampVisModule* this_mod) {
 static int g_is_beat;
 char g_path[1024];
 AVS_Instance* g_single_instance;
-static char g_log_file_path[1024];
 static FILE* g_log_file;
 
 int beat_peak1, beat_peak2, beat_cnt, beat_peak1_peak;

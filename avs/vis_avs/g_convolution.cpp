@@ -138,7 +138,8 @@ int win32_dlgproc_convolution(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM) {
                 char filename_buf[1024];
                 strncpy(filename_buf,
                         g_this->get_string(p_save_file),
-                        sizeof(filename_buf));
+                        sizeof(filename_buf) - 1);
+                filename_buf[sizeof(filename_buf) - 1] = '\0';
                 OPENFILENAME open_file = {};
                 open_file.lStructSize = sizeof(OPENFILENAME);
                 open_file.hwndOwner = hwndDlg;
