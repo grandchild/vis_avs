@@ -7,6 +7,7 @@
 #elif __linux__
 #include <unistd.h>
 #endif
+#include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -85,7 +86,7 @@ AVS_Component_Handle get_nth_child_component_by_name(AVS_Handle avs,
             }
         }
     }
-    printf("Cannot find component '%s' %ld\n", name, n);
+    printf("Cannot find component '%s' %zu\n", name, n);
     return 0;
 }
 AVS_Component_Handle get_nth_component_by_name(AVS_Handle avs,
@@ -158,7 +159,6 @@ int main(int argc, char const* argv[]) {
         size_t num_effects = 0;
         const AVS_Effect_Handle* effects = avs_effect_library(avs, &num_effects);
         AVS_Effect_Handle super_scope = 0;
-        AVS_Effect_Handle blur = 0;
         AVS_Effect_Handle effect_list = 0;
         AVS_Effect_Handle texer2 = 0;
         AVS_Effect_Handle movement = 0;
@@ -172,10 +172,6 @@ int main(int argc, char const* argv[]) {
                 super_scope = effects[i];
                 continue;
             }
-            if (strcmp(info.name, "Blur") == 0) {
-                blur = effects[i];
-                continue;
-            }
             if (strcmp(info.name, "Effect List") == 0) {
                 effect_list = effects[i];
             }
@@ -187,8 +183,7 @@ int main(int argc, char const* argv[]) {
             }
         }
         if (effect_list) {
-            AVS_Component_Change tx =
-                avs_component_create(avs, texer2, 0, AVS_COMPONENT_POSITION_DONTCARE);
+            avs_component_create(avs, texer2, 0, AVS_COMPONENT_POSITION_DONTCARE);
             AVS_Component_Change el = avs_component_create(
                 avs, effect_list, 0, AVS_COMPONENT_POSITION_DONTCARE);
             if (super_scope) {
@@ -204,7 +199,7 @@ int main(int argc, char const* argv[]) {
                     avs, effect_list, effect_list_info.parameters[i], &param);
                 if (strcmp(param.name, "Output Blend Mode") == 0) {
                     output_blend = effect_list_info.parameters[i];
-                    for (size_t k = 0; k < param.options_length; k++) {
+                    for (int64_t k = 0; k < param.options_length; k++) {
                         if (strcmp(param.options[k], "Every Other Pixel") == 0) {
                             avs_parameter_set_int(
                                 avs, el.component, output_blend, k, 0, NULL);
@@ -245,29 +240,8 @@ int main(int argc, char const* argv[]) {
         if (!avs_preset_load(avs, argv[1])) {
             printf("failed loading: %s\n", avs_error_str(avs));
         }
-        const char* preset = avs_preset_get(avs, false, true);
-        // printf("%s\n", preset);
+        avs_preset_get(avs, false, true);
     }
-    // avs_preset_save(avs, argv[1], true);
-    float audio_left[1024];
-    float audio_right[1024];
-    float dir = 0.03;
-    float val = 0.0;
-    for (size_t i = 0; i < 1024; i++) {
-        // audio_left[i] = (double)(random()) / RAND_MAX * 20 - 10;
-        // audio_right[i] = (double)(random()) / RAND_MAX * 20 - 10;
-        audio_left[i] = val;
-        audio_right[i] = val;
-        val += dir;
-        if (val > 1.0 || val < -1.0) {
-            dir = -dir;
-        }
-    }
-    // avs_audio_set(avs, audio_left, audio_right, 1024, 44100, 2000);
-    // avs_audio_set(
-    //     avs, audio_left, audio_right, 1024, 44100, 2000 + 1024 * 1000 / 44100);
-    // avs_audio_set(
-    //     avs, audio_left, audio_right, 1024, 44100, 2000 + 2048 * 1000 / 44100);
     size_t w = 24;
     size_t h = 24;
     void* framebuffer = calloc(w * h, sizeof(uint32_t));
@@ -289,11 +263,10 @@ int main(int argc, char const* argv[]) {
             int64_t value =
                 avs_parameter_get_int(avs, convo, kernel_value, 1, &kernel_value_index);
             if (value != 0) {
-                printf("%+ 2ld ", value);
+                printf("%+2" PRIi64 " ", value);
             } else {
                 printf("   ");
             }
-            const char* err = avs_error_str(avs);
         }
         printf("\n");
     }
