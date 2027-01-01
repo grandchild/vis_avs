@@ -104,6 +104,8 @@ int E_VideoDelay::render(char[2][2][576],
             this->frames_since_beat = 0;
         }
         this->frames_since_beat++;
+    } else {
+        this->frame_delay = this->config.delay;
     }
     if (this->frame_delay == 0) {
         return 0;
