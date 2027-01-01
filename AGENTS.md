@@ -87,7 +87,6 @@ the maintainer's normal author identity. Retain the actual committer identity.
 - Validate Winamp rendering/display compatibility: broaden Convolution coverage beyond
   `../presets/convolution.avs`, align Texer2 audio before judging pixel differences, and
   exercise the Windows display paths on real DirectDraw hardware.
-- Enable CLI preset + audio-file → video rendering.
 - Validate WASAPI loopback capture on Windows: silence, device selection, startup and
   shutdown, and endpoint loss/recovery. Runtime capture remains untested.
 - Design and establish module-level unit/functional testing. No framework is

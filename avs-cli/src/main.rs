@@ -13,6 +13,7 @@ use linuxfb::{/*double::Buffer,*/ Framebuffer};
 use minifb::{Key, KeyRepeat, MouseButton, Window, WindowOptions};
 
 mod keyboardmap;
+mod video;
 use keyboardmap::AvsKeyboardMap;
 
 /// AVS
@@ -68,10 +69,10 @@ struct VideoArgs {
     input: Option<String>,
     /// length in seconds, if not provided, length of audio is used
     #[argh(option)]
-    length: Option<f32>,
+    length: Option<f64>,
     /// framerate in frames per second
-    #[argh(option, default = "30f32")]
-    framerate: f32,
+    #[argh(option, default = "30f64")]
+    framerate: f64,
     /// output path
     #[argh(option, default = "\"output.mp4\".to_string()")]
     output: String,
@@ -96,8 +97,20 @@ fn main() -> Result<()> {
     if let Some(seed) = args.random_seed {
         std::env::set_var("AVS_RAND_SEED", seed.to_string());
     }
-    let mut avs =
-        Avs::new(None, AvsAudioSource::Internal, AvsBeatSource::External, None)?;
+    let audio_source = if let Mode::Video(ref video_args) = args.mode {
+        if args.preset.is_none() {
+            bail!("A preset is required for video rendering");
+        }
+        video::validate(video_args)?;
+        if video_args.input.is_some() {
+            AvsAudioSource::External
+        } else {
+            AvsAudioSource::Internal
+        }
+    } else {
+        AvsAudioSource::Internal
+    };
+    let mut avs = Avs::new(None, audio_source, AvsBeatSource::External, None)?;
     let preset = match &args.preset {
         Some(p) => {
             let preset = Path::new(p);
@@ -127,15 +140,7 @@ fn main() -> Result<()> {
             }
         }
         Mode::Image(image_args) => render_image(avs, width, height, &image_args.output),
-        Mode::Video(video_args) => render_video(
-            avs,
-            width,
-            height,
-            video_args.input,
-            video_args.length,
-            video_args.framerate,
-            &video_args.output,
-        ),
+        Mode::Video(video_args) => video::render(avs, width, height, video_args),
         Mode::Debug(debug_args) => match debug_args.task.as_str() {
             "effects" => print_effect_lib(avs),
             "convert" => convert_preset(avs, args.preset),
@@ -336,18 +341,6 @@ fn render_image(
     }
     writer.write_image_data(&png_data)?;
     Ok(())
-}
-
-fn render_video(
-    _avs: Avs,
-    _width: usize,
-    _height: usize,
-    _input_audio_path: Option<String>,
-    _length_in_seconds: Option<f32>,
-    _framerate: f32,
-    _output_video_path: &str,
-) -> Result<()> {
-    bail!("Video rendering is not implemented")
 }
 
 fn print_effect_lib(avs: Avs) -> Result<()> {
