@@ -98,7 +98,7 @@ jobs:
       - name: Check rust logs
         if: failure()
         run: |
-          Get-Content -Path $env:GITHUB_WORKSPACE\build\Debug\*.log -Raw
+          Get-Content -Path $env:GITHUB_WORKSPACE\build\Debug\*.log
 
       - name: Copy DLL
         shell: cmd
