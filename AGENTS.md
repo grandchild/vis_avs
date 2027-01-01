@@ -48,6 +48,13 @@
     alignment. Compare frame sequences, not only isolated frames. See
     `webtest/README.md` for operation.
 
+### Building
+
+Run builds with `.ci/tasks.sh` which contains a few scenarios for building and testing.
+For a quick build do `.ci/tasks.sh build-linux64`. Check other targets only from time
+to time. If you must compile with your own commands, use nproc - 1 cores, so the builds
+are faster.
+
 ### Committing
 
 Agents must not commit themselves without explicit request from maintainer.
