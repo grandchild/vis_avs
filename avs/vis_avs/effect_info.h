@@ -478,6 +478,9 @@ struct Effect_Info {
                                        const Parameter* param_list,
                                        const std::vector<int64_t>& parameter_path,
                                        uint32_t cur_depth) {
+        if (config == nullptr) {
+            return nullptr;
+        }
         for (uint32_t i = 0; i < num_params; i++) {
             uint8_t* config_data = (uint8_t*)config;
             uint8_t* parameter_address = &config_data[param_list[i].offset];
