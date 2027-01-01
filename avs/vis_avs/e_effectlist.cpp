@@ -615,7 +615,7 @@ void E_EffectList::smp_render_list(int min_threads,
             E_EffectList::smp.thread_done[x] = signal_create_single();
 
             E_EffectList::smp.threads[x] =
-                thread_create(E_EffectList::smp_thread_proc, (void*)(x));
+                thread_create(E_EffectList::smp_thread_proc, (void*)(intptr_t)x);
             E_EffectList::smp.num_threads = x + 1;
         } else {
             signal_set(E_EffectList::smp.thread_start[x]);
@@ -626,7 +626,7 @@ void E_EffectList::smp_render_list(int min_threads,
 }
 
 uint32_t E_EffectList::smp_thread_proc(void* parm) {
-    int64_t which = (int64_t)parm;
+    intptr_t which = (intptr_t)parm;
     void* hdls[2] = {E_EffectList::smp.thread_start[which],
                      E_EffectList::smp.quit_signal};
     for (;;) {
@@ -849,9 +849,13 @@ int E_EffectList::save_legacy(unsigned char* data) {
             if (legacy_effect_id == -1) {
                 PUT_INT(DLLRENDERBASE);
                 pos += 4;
-                char ape_id_buf[LEGACY_APE_ID_LENGTH];
-                memset(ape_id_buf, 0, LEGACY_APE_ID_LENGTH);
-                strncpy(ape_id_buf, effect->get_legacy_ape_id(), LEGACY_APE_ID_LENGTH);
+                char ape_id_buf[LEGACY_APE_ID_LENGTH] = {};
+                const char* ape_id = effect->get_legacy_ape_id();
+                size_t ape_id_length = 0;
+                while (ape_id_length < sizeof(ape_id_buf) && ape_id[ape_id_length]) {
+                    ++ape_id_length;
+                }
+                memcpy(ape_id_buf, ape_id, ape_id_length);
                 memcpy(data + pos, ape_id_buf, LEGACY_APE_ID_LENGTH);
                 pos += LEGACY_APE_ID_LENGTH;
             } else {
