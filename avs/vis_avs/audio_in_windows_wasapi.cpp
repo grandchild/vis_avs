@@ -10,7 +10,10 @@
 #include <audioclient.h>
 #include <cmath>
 #include <cstring>
+// clang-format off
+#include <propkeydef.h>
 #include <functiondiscoverykeys_devpkey.h>
+// clang-format on
 #include <ksmedia.h>
 #include <memory>
 #include <mmdeviceapi.h>
