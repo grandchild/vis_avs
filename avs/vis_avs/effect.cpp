@@ -1,9 +1,62 @@
 #include "effect.h"
 
+#include "../3rdparty/json.h"
 #include "../platform.h"  // min/max
 
 #include <exception>
 #include <stdint.h>
+
+void Effect::load(json& data) {
+    if (data.is_null()) {
+        return;
+    }
+    this->enabled = data.value("enabled", true);
+    this->comment = Effect_Info::load_string(data.value("comment", json::array()));
+    this->get_info()->load_config(this->get_local_config(),
+                                  this->get_global_config(),
+                                  data.value("config", json::object()));
+    if (this->can_have_child_components()) {
+        auto children_data = data.value("components", json::array());
+        if (children_data.is_array()) {
+            for (auto& child_data : children_data) {
+                if (!child_data.contains("effect")) {
+                    log_warn("effect without 'effect' key, preset file corrupt.");
+                }
+                std::unique_ptr<Effect> child_effect(component_factory_by_name(
+                    child_data.value("effect", ""), this->avs));
+                child_effect->load(child_data);
+                if (this->insert(child_effect.get(), this, INSERT_CHILD)) {
+                    child_effect.release();
+                }
+            }
+        }
+    }
+    this->on_load();
+}
+
+json Effect::save() {
+    json save_data;
+    save_data["effect"] = this->get_info()->get_name();
+    if (!this->enabled) {
+        save_data["enabled"] = this->enabled;
+    }
+    if (!this->comment.empty()) {
+        save_data["comment"] = Effect_Info::save_string(this->comment);
+    }
+    auto save_config = this->get_info()->save_config(this->get_local_config(),
+                                                     this->get_global_config());
+    if (!save_config.is_null()) {
+        save_data["config"] = save_config;
+    }
+    if (this->can_have_child_components()) {
+        json child_data;
+        for (auto& child : this->children) {
+            child_data += child->save();
+        }
+        save_data["components"] = child_data;
+    }
+    return save_data;
+}
 
 Effect::~Effect() {
     for (auto child : this->children) {

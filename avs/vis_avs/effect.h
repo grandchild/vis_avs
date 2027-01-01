@@ -136,8 +136,9 @@ class Effect {
         return 0;  // returns 1 if fbout has dest
     }
     virtual void render_with_context(RenderContext&) {}
-    virtual void load(json&) {}
-    virtual json save() { return nullptr; }
+    virtual void load(json&);
+    virtual json save();
+    virtual void on_load() {}
     virtual char* get_desc() = 0;
     virtual int32_t get_legacy_id() { return -1; }
     virtual const char* get_legacy_ape_id() { return nullptr; }
@@ -199,6 +200,10 @@ class Effect {
     virtual void print_config(const std::string& indent) = 0;
 
     void swap(Effect&);
+
+   protected:
+    virtual Effect_Config* get_local_config() = 0;
+    virtual Effect_Config* get_global_config() = 0;
 };
 
 bool operator==(const Effect& a, const Effect_Info& b);
@@ -469,62 +474,15 @@ class Configurable_Effect : public Effect {
     GET_ARRAY_PARAMETER(float, double)
     GET_ARRAY_PARAMETER(color, uint64_t)
 
-    virtual void load(json& data) {
-        if (data.is_null()) {
-            return;
-        }
-        this->enabled = data.value("enabled", true);
-        this->comment = Effect_Info::load_string(data.value("comment", json::array()));
-        this->info.load_config(
-            &this->config, &this->global->config, data.value("config", json::object()));
-        if (this->can_have_child_components()) {
-            auto children_data = data.value("components", json::array());
-            if (children_data.is_array()) {
-                for (auto& child_data : children_data) {
-                    if (!child_data.contains("effect")) {
-                        log_warn("effect without 'effect' key, preset file corrupt.");
-                    }
-                    std::unique_ptr<Effect> child_effect(component_factory_by_name(
-                        child_data.value("effect", ""), this->avs));
-                    child_effect->load(child_data);
-                    if (this->insert(child_effect.get(), this, INSERT_CHILD)) {
-                        child_effect.release();
-                    }
-                }
-            }
-        }
-        this->on_load();
-    }
-
-    virtual void on_load() {}
-
-    virtual json save() {
-        json save_data;
-        save_data["effect"] = this->info.get_name();
-        if (!this->enabled) {
-            save_data["enabled"] = this->enabled;
-        }
-        if (!this->comment.empty()) {
-            save_data["comment"] = Effect_Info::save_string(this->comment);
-        }
-        auto save_config = this->info.save_config(&this->config, &this->global->config);
-        if (!save_config.is_null()) {
-            save_data["config"] = save_config;
-        }
-        if (this->can_have_child_components()) {
-            json child_data;
-            for (auto& child : this->children) {
-                child_data += child->save();
-            }
-            save_data["components"] = child_data;
-        }
-        return save_data;
-    }
-
     virtual int32_t get_legacy_id() { return this->info.legacy_id; }
     virtual const char* get_legacy_ape_id() { return this->info.legacy_ape_id; }
 
    protected:
+    Effect_Config* get_local_config() override { return &this->config; }
+    Effect_Config* get_global_config() override {
+        return this->global ? &this->global->config : nullptr;
+    }
+
     static std::string desc;
     static void _set_desc() {
         if (Configurable_Effect::desc.empty()) {
