@@ -81,8 +81,6 @@ jobs:
     name: 🖥️Windows|MSVC 🎯Windows32
     runs-on: windows-latest
     steps:
-      - uses: microsoft/setup-msbuild@6fb02220983dee41ce7ae257b6f4d8f9bf5ed4ce  # v2.0.0
-
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
 
       - name: Configure
@@ -93,12 +91,7 @@ jobs:
           cmake -G"Visual Studio 18 2026" -A Win32 ..
 
       - name: Make
-        run: msbuild "$env:GITHUB_WORKSPACE/build/vis_avs.sln" -m
-
-      - name: Check rust logs
-        if: failure()
-        run: |
-          Get-Content -Path $env:GITHUB_WORKSPACE\build\Debug\*.log
+        run: cmake --build build --config Debug --parallel
 
       - name: Copy DLL
         shell: cmd
