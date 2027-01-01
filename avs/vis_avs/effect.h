@@ -272,6 +272,9 @@ class Configurable_Effect : public Effect {
             return false;
         }
         auto addr = this->get_config_address(parameter, parameter_path);
+        if (addr == nullptr) {
+            return false;
+        }
         parameter_dispatch<T>::set(parameter, addr, value);
         if (parameter->on_value_change != NULL) {
             parameter->on_value_change(this, parameter, parameter_path);
@@ -322,7 +325,7 @@ class Configurable_Effect : public Effect {
             for (auto const& pv : parameter_values) {
                 auto pv_param = g_param_map[pv.parameter];
                 auto pv_addr = this->get_config_address(pv_param, new_parameter_path);
-                if (pv_param == NULL) {
+                if (pv_param == nullptr || pv_addr == nullptr) {
                     continue;
                 }
                 switch (pv_param->type) {
