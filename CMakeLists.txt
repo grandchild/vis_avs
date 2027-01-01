@@ -114,6 +114,9 @@ elseif(GCC)
         list(APPEND AVS_C_COMPILER_FLAGS
             -m32                # Compile for 32-bit x86.
         )
+        if(LINUX)
+            list(APPEND AVS_C_COMPILER_FLAGS -fPIC)
+        endif()
     elseif(ARCH_64BIT)
         list(APPEND AVS_C_COMPILER_FLAGS
             -fPIC               # Something in files.cpp needs relocation, not sure what
@@ -258,7 +261,7 @@ elseif(LINUX)
     if(NOT PIPEWIRE_INCLUDE_DIRS OR NO_PIPEWIRE)
         add_compile_definitions(NO_PIPEWIRE)
     else()
-        include_directories(${PIPEWIRE_INCLUDE_DIRS})
+        include_directories(SYSTEM ${PIPEWIRE_INCLUDE_DIRS})
     endif()
     pkg_search_module(FREETYPE REQUIRED freetype2)
     pkg_search_module(FONTCONFIG REQUIRED fontconfig)
