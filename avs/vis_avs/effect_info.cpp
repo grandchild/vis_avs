@@ -5,7 +5,9 @@
 #include "../3rdparty/json.h"
 #include "../platform.h"
 
+#include <iomanip>
 #include <iostream>
+#include <sstream>
 #include <stdexcept>
 
 class load_exception : public std::exception {
