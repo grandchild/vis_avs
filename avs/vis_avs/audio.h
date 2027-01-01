@@ -42,12 +42,10 @@ class Audio {
                                 uint32_t num_samples);
     void audio_in_start();
     void audio_in_stop();
-#ifdef _WIN32
     int32_t device_count();
     const char* const* device_names();
     bool device_set(int32_t index);
     const std::string& device_error() const { return input_error; }
-#endif
 
     AudioChannels osc{};
     AudioChannels spec{};
@@ -70,11 +68,9 @@ class Audio {
     int64_t latest_sample_time;
     size_t samples_per_second;
     FFT* fft;
-#ifdef _WIN32
     std::vector<AudioInputDevice> input_devices;
     std::vector<const char*> input_names;
     std::string selected_device;
     std::string input_error;
     bool devices_loaded = false;
-#endif
 };

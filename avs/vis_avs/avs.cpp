@@ -123,14 +123,9 @@ int32_t avs_audio_device_count(AVS_Handle avs) {
         instance->error = "Audio source set to external on init";
         return -1;
     }
-#ifdef _WIN32
     int32_t count = instance->audio.device_count();
     instance->error = instance->audio.device_error();
     return count;
-#else
-    instance->error = "Audio device enumeration not implemented";
-    return -1;
-#endif
 }
 AVS_API
 const char* const* avs_audio_device_names(AVS_Handle avs) {
@@ -142,14 +137,9 @@ const char* const* avs_audio_device_names(AVS_Handle avs) {
         instance->error = "Audio source set to external on init";
         return NULL;
     }
-#ifdef _WIN32
     const char* const* names = instance->audio.device_names();
     instance->error = instance->audio.device_error();
     return names;
-#else
-    instance->error = "Audio device enumeration not implemented";
-    return NULL;
-#endif
 }
 AVS_API
 bool avs_audio_device_set(AVS_Handle avs, int32_t device) {
@@ -160,14 +150,9 @@ bool avs_audio_device_set(AVS_Handle avs, int32_t device) {
     if (instance->audio_source == AVS_AUDIO_EXTERNAL) {
         return true;
     }
-#ifdef _WIN32
     bool success = instance->audio.device_set(device);
     instance->error = instance->audio.device_error();
     return success;
-#else
-    instance->error = "Audio device selection not implemented";
-    return false;
-#endif
 }
 
 AVS_API

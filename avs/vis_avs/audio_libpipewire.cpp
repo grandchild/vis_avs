@@ -7,6 +7,11 @@
 #include <memory>
 
 static bool load_pipewire_functions(dlib_t* libpipewire) {
+    LOAD_FUNC(LibPipewire, libpipewire, pw, context_new);
+    LOAD_FUNC(LibPipewire, libpipewire, pw, context_destroy);
+    LOAD_FUNC(LibPipewire, libpipewire, pw, context_connect);
+    LOAD_FUNC(LibPipewire, libpipewire, pw, core_disconnect);
+    LOAD_FUNC(LibPipewire, libpipewire, pw, proxy_destroy);
     LOAD_FUNC(LibPipewire, libpipewire, pw, deinit);
     LOAD_FUNC(LibPipewire, libpipewire, pw, init);
     LOAD_FUNC(LibPipewire, libpipewire, pw, properties_new);
@@ -20,6 +25,11 @@ static bool load_pipewire_functions(dlib_t* libpipewire) {
     LOAD_FUNC(LibPipewire, libpipewire, pw, thread_loop_new);
     LOAD_FUNC(LibPipewire, libpipewire, pw, thread_loop_start);
     LOAD_FUNC(LibPipewire, libpipewire, pw, thread_loop_stop);
+    LOAD_FUNC(LibPipewire, libpipewire, pw, thread_loop_lock);
+    LOAD_FUNC(LibPipewire, libpipewire, pw, thread_loop_unlock);
+    LOAD_FUNC(LibPipewire, libpipewire, pw, thread_loop_signal);
+    LOAD_FUNC(LibPipewire, libpipewire, pw, thread_loop_get_time);
+    LOAD_FUNC(LibPipewire, libpipewire, pw, thread_loop_timed_wait_full);
     return true;
 }
 
@@ -58,8 +68,21 @@ LibPipewire::~LibPipewire() {
     if (this->loop_started) {
         this->thread_loop_stop(this->loop);
     }
+    if (this->silence_timer != nullptr) {
+        pw_loop_destroy_source(this->thread_loop_get_loop(this->loop),
+                               this->silence_timer);
+    }
     if (this->stream != nullptr) {
         this->stream_destroy(this->stream);
+    }
+    if (this->registry != nullptr) {
+        this->proxy_destroy((pw_proxy*)this->registry);
+    }
+    if (this->core != nullptr) {
+        this->core_disconnect(this->core);
+    }
+    if (this->context != nullptr) {
+        this->context_destroy(this->context);
     }
     if (this->loop != nullptr) {
         this->thread_loop_destroy(this->loop);
@@ -67,6 +90,11 @@ LibPipewire::~LibPipewire() {
 }
 
 std::string LibPipewire::load_error;
+DEFINE_FUNC(LibPipewire, pw, context_new);
+DEFINE_FUNC(LibPipewire, pw, context_destroy);
+DEFINE_FUNC(LibPipewire, pw, context_connect);
+DEFINE_FUNC(LibPipewire, pw, core_disconnect);
+DEFINE_FUNC(LibPipewire, pw, proxy_destroy);
 DEFINE_FUNC(LibPipewire, pw, deinit);
 DEFINE_FUNC(LibPipewire, pw, init);
 DEFINE_FUNC(LibPipewire, pw, properties_new);
@@ -80,5 +108,10 @@ DEFINE_FUNC(LibPipewire, pw, thread_loop_get_loop);
 DEFINE_FUNC(LibPipewire, pw, thread_loop_new);
 DEFINE_FUNC(LibPipewire, pw, thread_loop_start);
 DEFINE_FUNC(LibPipewire, pw, thread_loop_stop);
+DEFINE_FUNC(LibPipewire, pw, thread_loop_lock);
+DEFINE_FUNC(LibPipewire, pw, thread_loop_unlock);
+DEFINE_FUNC(LibPipewire, pw, thread_loop_signal);
+DEFINE_FUNC(LibPipewire, pw, thread_loop_get_time);
+DEFINE_FUNC(LibPipewire, pw, thread_loop_timed_wait_full);
 
 #endif
