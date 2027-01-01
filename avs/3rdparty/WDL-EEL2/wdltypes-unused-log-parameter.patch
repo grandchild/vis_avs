@@ -1,0 +1,13 @@
+diff --git a/avs/3rdparty/WDL-EEL2/wdltypes.h b/avs/3rdparty/WDL-EEL2/wdltypes.h
+index ddb7175..c2cc60b 100644
+--- a/avs/3rdparty/WDL-EEL2/wdltypes.h
++++ b/avs/3rdparty/WDL-EEL2/wdltypes.h
+@@ -264,7 +264,7 @@ typedef char wdl_assert_failed_unsigned_char[((char)-1) > 0 ? -1 : 1];
+ 
+ // wdl_log() / printf() wrapper. no-op on release builds, otherwise maps to wdl_log_force
+ #if !defined(_DEBUG) && !defined(WDL_LOG_ON_RELEASE)
+-  static void WDL_STATICFUNC_UNUSED WDL_VARARG_WARN(printf,1,2) wdl_log(const char *format, ...) { }
++  static void WDL_STATICFUNC_UNUSED WDL_VARARG_WARN(printf,1,2) wdl_log(const char *format, ...) { (void)format; }
+ #else
+   #define wdl_log wdl_log_force
+ #endif
