@@ -2,6 +2,7 @@
 
 #include "pixel_format.h"
 
+#include "../3rdparty/json.h"
 #include "../platform.h"
 
 #include <iostream>

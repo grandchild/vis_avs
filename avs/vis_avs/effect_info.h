@@ -3,15 +3,16 @@
 #include "avs_editor.h"
 #include "handles.h"
 
-#include "../3rdparty/json.h"
-
 #include <iomanip>
+#include <map>
 #include <sstream>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string>
 #include <vector>
+
+#include "../3rdparty/json_fwd.hpp"
 
 using json = nlohmann::ordered_json;
 

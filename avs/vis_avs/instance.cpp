@@ -10,6 +10,7 @@
 #include "render_context.h"
 
 #include "../3rdparty/WDL-EEL2/eel2/ns-eel.h"
+#include "../3rdparty/json.h"
 
 #include <cstdio>
 #include <new>

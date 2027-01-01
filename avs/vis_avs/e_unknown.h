@@ -35,6 +35,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "effect.h"
 #include "effect_info.h"
 
+#include "../3rdparty/json.h"
+
 struct Unknown_Config : public Effect_Config {
     int64_t legacy_id = INT64_MIN;
     std::string legacy_ape_id;
