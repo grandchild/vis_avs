@@ -1,6 +1,7 @@
 #include "e_root.h"
 #include "e_unknown.h"
 
+#include "blend.h"
 #include "effect_library.h"
 #include "pixel_format.h"
 
@@ -68,6 +69,7 @@ int E_Root::render(char visdata[2][2][576],
         memset(framebuffer, 0, w * h * sizeof(pixel_rgb0_8));
         this->is_first_render = false;
     }
+    g_line_blend_mode = 0;
     bool swap_parity = false;
     for (auto& effect : this->children) {
         if (!effect->enabled) {
@@ -94,6 +96,7 @@ int E_Root::render(char visdata[2][2][576],
 }
 
 void E_Root::render_with_context(RenderContext& ctx) {
+    g_line_blend_mode = 0;
     if (this->config.clear || this->is_first_render) {
         memset(ctx.framebuffers[0]->data, 0, ctx.w * ctx.h * sizeof(pixel_rgb0_8));
         this->is_first_render = false;
