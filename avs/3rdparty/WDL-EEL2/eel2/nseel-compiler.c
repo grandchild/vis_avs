@@ -2458,7 +2458,7 @@ start_over: // when an opcode changed substantially in optimization, goto here t
                   if (first_parm->namespaceidx != second_parm->namespaceidx) break;
                   WDL_FALLTHROUGH; // fall through
                 case OPCODETYPE_VARPTR:
-                  if (first_parm->relname && second_parm->relname && !stricmp(second_parm->relname,first_parm->relname)) second_parm=NULL;
+                  if (first_parm->relname && first_parm->relname[0] && second_parm->relname && !stricmp(second_parm->relname,first_parm->relname)) second_parm=NULL;
                 break;
                 case OPCODETYPE_VARPTRPTR:
                   if (first_parm->parms.dv.valuePtr && first_parm->parms.dv.valuePtr==second_parm->parms.dv.valuePtr) second_parm=NULL;
