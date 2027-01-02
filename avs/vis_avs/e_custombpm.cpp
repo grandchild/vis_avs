@@ -64,6 +64,9 @@ int E_CustomBPM::render(char[2][2][576], int is_beat, int*, int*, int, int) {
 
     switch (this->config.mode) {
         case CUSTOM_BPM_FIXED: {
+            if (this->config.fixed_bpm <= 0) {
+                return CLR_BEAT;
+            }
             uint64_t now = timer_ms();
             auto beat_freq_ms = 60'000 / this->config.fixed_bpm;
             if (now > this->fixed_bpm_last_time + beat_freq_ms) {
@@ -129,7 +132,8 @@ void E_CustomBPM::load_legacy(unsigned char* data, int len) {
     }
     if (len - pos >= 4) {
         // The legacy version & format operated solely the time between beats in ms.
-        this->config.fixed_bpm = 60'000 / GET_INT();
+        int32_t interval = GET_INT();
+        this->config.fixed_bpm = interval > 0 ? 60'000 / interval : 0;
         pos += 4;
     }
     if (len - pos >= 4) {
@@ -155,7 +159,7 @@ int E_CustomBPM::save_legacy(unsigned char* data) {
     auto mode_invert = this->config.mode == CUSTOM_BPM_INVERT;
     PUT_INT(mode_invert);
     pos += 4;
-    PUT_INT(60'000 / this->config.fixed_bpm);
+    PUT_INT(this->config.fixed_bpm > 0 ? 60'000 / this->config.fixed_bpm : 0);
     pos += 4;
     PUT_INT(this->config.skip);
     pos += 4;
