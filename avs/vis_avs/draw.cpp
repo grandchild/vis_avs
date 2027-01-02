@@ -367,16 +367,16 @@ void DD_CreateSurfaces(int w,
                 int dxpos = (64 << 16) / resize_w;
                 int ypos = 0;
                 int* p = (int*)d.lpSurface;
-                int h = resize_h;
+                int scaled_h = resize_h;
 
                 if (fs && (fsh >> dbl) < resize_h) {
                     int fsy = resize_h / 2 - (((fsh >> dbl) / 2));
                     p += fsy * resize_w;
-                    h -= fsy * 2;
+                    scaled_h -= fsy * 2;
                 }
-                int dypos = (64 << 16) / h;
+                int dypos = (64 << 16) / scaled_h;
 
-                for (y = 0; y < h; y++) {
+                for (y = 0; y < scaled_h; y++) {
                     int xpos = 0;
                     for (x = 0; x < resize_w; x++) {
                         *p++ = blend_bilinear_2x2(
@@ -435,7 +435,6 @@ void DD_CreateSurfaces(int w,
         if (!FAILED(ddrval)) {
             g_overlay_fourcc = (fourcc_enum)i;
 
-            HRESULT ddrval;
             DDSURFACEDESC ddsd;
             INIT_DIRECTDRAW_STRUCT(ddsd);
             ddsd.dwFlags = DDSD_CAPS;
@@ -868,7 +867,7 @@ void DDraw_Exit(int which) {
 
     if (g_fs && !cfg_fs_use_overlay) {
         int fsy = g_h / 2 - ((g_fs_height / 2));
-        RECT r = {0, 0, g_w, g_h};
+        RECT source_rect = {0, 0, g_w, g_h};
         if (g_bpp != 32)  // non-32bpp mode
         {
             if (fsy > 0
@@ -891,26 +890,27 @@ void DDraw_Exit(int which) {
 #ifndef NO_X86ASM
             if (!(g_fs_flip & 8) && !g_windowed_dsize)  // homemade bltshit
             {
-                DDSURFACEDESC d = {};
-                d.dwSize = sizeof(d);
+                DDSURFACEDESC surface = {};
+                surface.dwSize = sizeof(surface);
                 HRESULT han;
-                han = g_lpPrimSurfBack->Lock(NULL, &d, DDLOCK_WAIT, NULL);
+                han = g_lpPrimSurfBack->Lock(NULL, &surface, DDLOCK_WAIT, NULL);
                 if (han == DDERR_SURFACELOST) {
                     DDBLTFX ddbfx = {};
                     ddbfx.dwSize = sizeof(ddbfx);
                     g_lpPrimSurfBack->Restore();
                     g_lpPrimSurfBack->Blt(
                         NULL, NULL, NULL, DDBLT_WAIT | DDBLT_COLORFILL, &ddbfx);
-                    han = g_lpPrimSurfBack->Lock(NULL, &d, DDLOCK_WAIT, NULL);
+                    han = g_lpPrimSurfBack->Lock(NULL, &surface, DDLOCK_WAIT, NULL);
                 }
                 if (han != DD_OK) {
                     goto slow_fs_non32bpp;
                 }
 
-                homemadeBlitFrom32bpp(&d, g_lpsurf[which], g_w, g_h, fsy, g_h - fsy);
+                homemadeBlitFrom32bpp(
+                    &surface, g_lpsurf[which], g_w, g_h, fsy, g_h - fsy);
 
                 int a = 0;
-                if (g_lpPrimSurfBack->Unlock(d.lpSurface) != DD_OK) {
+                if (g_lpPrimSurfBack->Unlock(surface.lpSurface) != DD_OK) {
                     a = 1;
                 }
                 if (unlocksurfaces() || a) {
@@ -954,7 +954,8 @@ void DDraw_Exit(int which) {
             if (unlocksurfaces()) {
                 goto endfunc;
             }
-            if (g_lpPrimSurfBack->Blt(NULL, g_lpRenderSurf[which], &r, DDBLT_WAIT, NULL)
+            if (g_lpPrimSurfBack->Blt(
+                    NULL, g_lpRenderSurf[which], &source_rect, DDBLT_WAIT, NULL)
                 == DDERR_SURFACELOST) {
                 DDBLTFX ddbfx = {};
                 ddbfx.dwSize = sizeof(ddbfx);

@@ -288,7 +288,6 @@ static int render(struct winampVisModule* this_mod) {
     memcpy(&g_visdata[1][0][0], this_mod->waveformData, 576 * 2);
     {
         int lt[2] = {0, 0};
-        int x;
         int ch;
         for (ch = 0; ch < 2; ch++) {
             unsigned char* f = (unsigned char*)&this_mod->waveformData[ch][0];

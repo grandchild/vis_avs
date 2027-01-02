@@ -412,9 +412,15 @@ void Wnd_GoFullScreen(HWND hwnd) {
                 ShowWindow(w, SW_HIDE);
 #endif
                 DDraw_SetFullScreen(1, cfg_fs_w, cfg_fs_h, cfg_fs_d & 1, cfg_fs_bpp);
-                RECT r;
-                my_getViewport(&r, &tr);
-                SetWindowPos(hwnd, HWND_TOPMOST, r.left, r.top, cfg_fs_w, cfg_fs_h, 0);
+                RECT viewport;
+                my_getViewport(&viewport, &tr);
+                SetWindowPos(hwnd,
+                             HWND_TOPMOST,
+                             viewport.left,
+                             viewport.top,
+                             cfg_fs_w,
+                             cfg_fs_h,
+                             0);
                 SetForegroundWindow(hwnd);
             } else {
 #if defined(WA2_EMBED)

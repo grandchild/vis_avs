@@ -107,11 +107,6 @@ HWND g_hwndDlg;
 extern embedWindowState myWindowState;
 #endif
 
-static unsigned int ExtractWindowsVersion() {
-    // Get major version number of Windows
-    return (DWORD)(LOBYTE(LOWORD(GetVersion())));
-}
-
 void CfgWnd_Create(struct winampVisModule* this_mod) {
     g_ui_library = new C_GLibrary();
     CreateDialog(this_mod->hDllInstance,
@@ -308,25 +303,20 @@ static BOOL CALLBACK DlgProc_Disp(HWND hwndDlg,
     extern void main_setRenderThreadPriority();
     switch (uMsg) {
         case WM_INITDIALOG: {
-            if (ExtractWindowsVersion() < 5) {
-                EnableWindow(GetDlgItem(hwndDlg, IDC_TRANS_CHECK), 0);
-                EnableWindow(GetDlgItem(hwndDlg, IDC_TRANS_SLIDER), 0);
-            } else {
-                CheckDlgButton(
-                    hwndDlg, IDC_TRANS_CHECK, cfg_trans ? BST_CHECKED : BST_UNCHECKED);
-                SendDlgItemMessage(hwndDlg,
-                                   IDC_TRANS_SLIDER,
-                                   TBM_SETRANGE,
-                                   (WPARAM) true,
-                                   (LPARAM)MAKELONG(16, 255));
-                SendDlgItemMessage(
-                    hwndDlg, IDC_TRANS_SLIDER, TBM_SETTICFREQ, 10, (LPARAM)0);
-                SendDlgItemMessage(hwndDlg,
-                                   IDC_TRANS_SLIDER,
-                                   TBM_SETPOS,
-                                   (WPARAM) true,
-                                   (LPARAM)cfg_trans_amount);
-            }
+            CheckDlgButton(
+                hwndDlg, IDC_TRANS_CHECK, cfg_trans ? BST_CHECKED : BST_UNCHECKED);
+            SendDlgItemMessage(hwndDlg,
+                               IDC_TRANS_SLIDER,
+                               TBM_SETRANGE,
+                               (WPARAM) true,
+                               (LPARAM)MAKELONG(16, 255));
+            SendDlgItemMessage(
+                hwndDlg, IDC_TRANS_SLIDER, TBM_SETTICFREQ, 10, (LPARAM)0);
+            SendDlgItemMessage(hwndDlg,
+                               IDC_TRANS_SLIDER,
+                               TBM_SETPOS,
+                               (WPARAM) true,
+                               (LPARAM)cfg_trans_amount);
             CheckDlgButton(hwndDlg, IDC_CHECK4, g_config_smp ? BST_CHECKED : 0);
             SetDlgItemInt(hwndDlg, IDC_EDIT1, g_config_smp_mt, false);
         }
@@ -1540,18 +1530,18 @@ static BOOL CALLBACK dlgProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM lPar
                     presetTreeCount = p;
                     int preset_base = p;
                     // add presets
-                    MENUITEMINFO i = {};
-                    i.cbSize = sizeof(i);
-                    i.hSubMenu = presetTreeMenu;
-                    i.fMask = MIIM_SUBMENU | MIIM_TYPE | MIIM_ID;
-                    i.fType = MFT_STRING;
-                    i.dwTypeData = "Presets";
-                    i.cch = strlen((char*)i.dwTypeData);
-                    InsertMenuItem(hAddMenu, 0, true, &i);
-                    i.hSubMenu = nullptr;
-                    i.fMask = MIIM_TYPE | MIIM_ID;
-                    i.fType = MFT_SEPARATOR;
-                    InsertMenuItem(hAddMenu, 1, true, &i);
+                    MENUITEMINFO preset_menu = {};
+                    preset_menu.cbSize = sizeof(preset_menu);
+                    preset_menu.hSubMenu = presetTreeMenu;
+                    preset_menu.fMask = MIIM_SUBMENU | MIIM_TYPE | MIIM_ID;
+                    preset_menu.fType = MFT_STRING;
+                    preset_menu.dwTypeData = "Presets";
+                    preset_menu.cch = strlen((char*)preset_menu.dwTypeData);
+                    InsertMenuItem(hAddMenu, 0, true, &preset_menu);
+                    preset_menu.hSubMenu = nullptr;
+                    preset_menu.fMask = MIIM_TYPE | MIIM_ID;
+                    preset_menu.fType = MFT_SEPARATOR;
+                    InsertMenuItem(hAddMenu, 1, true, &preset_menu);
 
                     HANDLE h;
                     WIN32_FIND_DATA d;
