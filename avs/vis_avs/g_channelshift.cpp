@@ -37,7 +37,9 @@ int win32_dlgproc_chanshift(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM) {
 
         case WM_INITDIALOG:
             auto selected = g_this->get_int(p_mode);
-            if (selected >= ids_length) {
+            if (selected < 0) {
+                selected = 0;
+            } else if (selected >= ids_length) {
                 selected = ids_length - 1;
             }
             CheckDlgButton(hwndDlg, ids[selected], 1);
