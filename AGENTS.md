@@ -92,6 +92,10 @@ the maintainer's normal author identity. Retain the actual committer identity.
 - Validate Winamp rendering/display compatibility: broaden Convolution coverage beyond
   `../presets/convolution.avs`, align Texer2 audio before judging pixel differences, and
   exercise the Windows display paths on real DirectDraw hardware.
+- Beat detection: Add real tempo/phase tracking in a separate new detector mode while
+  preserving the legacy detector. Allow richer, confidence-qualified results without
+  fixing event categories prematurely or assuming known meter/bar phase. Plan for
+  runtime method selection.
 - Validate WASAPI loopback capture on Windows: silence, device selection, startup and
   shutdown, and endpoint loss/recovery. Runtime capture remains untested.
 - Design and establish module-level unit/functional testing. No framework is
