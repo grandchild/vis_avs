@@ -387,7 +387,7 @@ Effect* AVS_Instance::get_component_from_handle(
 }
 
 void* AVS_Instance::get_buffer(size_t, size_t, int32_t buffer_num, bool) {
-    if (buffer_num >= 0 && (uint32_t)buffer_num <= AVS_Instance::num_global_buffers) {
+    if (buffer_num >= 0 && (uint32_t)buffer_num < AVS_Instance::num_global_buffers) {
         return (*this->global_buffers)[buffer_num].data;
     }
     return nullptr;
