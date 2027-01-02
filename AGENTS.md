@@ -87,8 +87,6 @@ the maintainer's normal author identity. Retain the actual committer identity.
 > not invent follow-up work to replace removed items. If nothing remains under a
 > heading, remove the heading.
 
-- Resolve remaining untracked files with the maintainer; do not discard artwork or
-  personal tooling without approval.
 - Text: prioritize fonts, size and placement over hinting; use the frozen reference in
   `experiments/text-baseline/`. User-selectable legacy code pages are deferred.
 - Validate Winamp rendering/display compatibility: broaden Convolution coverage beyond
