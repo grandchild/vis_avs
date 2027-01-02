@@ -147,6 +147,12 @@ class Effect {
         (void)data;
         return 0;
     }
+    static void int_save_legacy(unsigned char* dest, uint32_t value) {
+        dest[0] = value & 0xff;
+        dest[1] = (value >> 8) & 0xff;
+        dest[2] = (value >> 16) & 0xff;
+        dest[3] = (value >> 24) & 0xff;
+    }
     static uint32_t string_load_legacy(const char* src,
                                        std::string& dest,
                                        uint32_t max_length);

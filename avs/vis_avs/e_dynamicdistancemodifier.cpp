@@ -222,7 +222,7 @@ int E_DynamicDistanceModifier::render(char visdata[2][2][576],
         int dx2 = -2 * w2;
         int yysc = ty;
         int xxsc = -w2;
-        int x = w;
+        x = w;
         if (this->config.bilinear) {
             if (this->config.blend_mode == BLEND_SIMPLE_5050) {
                 while (x--) {

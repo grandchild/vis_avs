@@ -36,11 +36,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "blend.h"
 
-#define PUT_INT(y)                     \
-    data[pos] = (y) & 255;             \
-    data[pos + 1] = ((y) >> 8) & 255;  \
-    data[pos + 2] = ((y) >> 16) & 255; \
-    data[pos + 3] = ((y) >> 24) & 255
+#define PUT_INT(y) int_save_legacy(data + pos, (y))
 
 #define GET_INT() \
     (data[pos] | (data[pos + 1] << 8) | (data[pos + 2] << 16) | (data[pos + 3] << 24))
@@ -84,7 +80,7 @@ int E_BlitterFeedback::blitter_out(uint32_t* framebuffer,
     int32_t s_y = 32768;
 
     int32_t* dest = (int32_t*)framebuffer + start_y * w + start_x;
-    int32_t* src = (int32_t*)fbout + start_y * w + start_x;
+    int32_t* copy_src = (int32_t*)fbout + start_y * w + start_x;
     int32_t y;
 
     fbout += start_y * w;
@@ -125,9 +121,9 @@ int E_BlitterFeedback::blitter_out(uint32_t* framebuffer,
         fbout += w;
     }
     for (y = 0; y < y_len; y++) {
-        memcpy(dest, src, x_len * sizeof(int32_t));
+        memcpy(dest, copy_src, x_len * sizeof(int32_t));
         dest += w;
-        src += w;
+        copy_src += w;
     }
 
     return 0;
@@ -169,7 +165,7 @@ int E_BlitterFeedback::blitter_in(uint32_t* framebuffer,
             if (this->config.blend_mode == BLITTER_BLEND_5050) {
                 // reblend this scanline with the original
                 fbout -= w;
-                int32_t x = w / 4;
+                x = w / 4;
                 uint32_t* s2 = (uint32_t*)framebuffer + y * w;
                 while (x--) {
                     blend_5050_1px(&s2[0], &fbout[0], &fbout[0]);

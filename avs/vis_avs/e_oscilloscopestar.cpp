@@ -58,7 +58,6 @@ int E_OscilloscopeStar::render(char visdata[2][2][576],
                                int*,
                                int w,
                                int h) {
-    uint32_t x;
     pixel_rgb0_8 current_color;
     uint8_t* fa_data;
     int8_t center_channel[576];
@@ -75,16 +74,16 @@ int E_OscilloscopeStar::render(char visdata[2][2][576],
         this->current_color_pos = 0;
     }
 
-    uint32_t p = this->current_color_pos / 64;
+    uint32_t color_index = this->current_color_pos / 64;
     int32_t r = (int32_t)this->current_color_pos & 63;
     pixel_rgb0_8 c1;
     pixel_rgb0_8 c2;
     int32_t r1;
     int32_t r2;
     int32_t r3;
-    c1 = this->config.colors[p].color;
-    if (p + 1 < this->config.colors.size()) {
-        c2 = this->config.colors[p + 1].color;
+    c1 = this->config.colors[color_index].color;
+    if (color_index + 1 < this->config.colors.size()) {
+        c2 = this->config.colors[color_index + 1].color;
     } else {
         c2 = this->config.colors[0].color;
     }
@@ -96,7 +95,7 @@ int E_OscilloscopeStar::render(char visdata[2][2][576],
     current_color = r1 | (r2 << 8) | (r3 << 16);
 
     if (this->config.audio_channel == AUDIO_CENTER) {
-        for (x = 0; x < 576; x++) {
+        for (uint32_t x = 0; x < 576; x++) {
             center_channel[x] =
                 (int8_t)visdata[1][0][x] / 2 + (int8_t)visdata[1][1][x] / 2;
         }

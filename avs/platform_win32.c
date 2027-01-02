@@ -164,7 +164,7 @@ void thread_destroy(thread_t* thread) { CloseHandle(thread); }
 dlib_t* library_load(const char* path) { return (dlib_t*)LoadLibrary(path); }
 
 func_t library_get(dlib_t* library, const char* func_name) {
-    return (void*)GetProcAddress((HMODULE)library, func_name);
+    return (func_t)GetProcAddress((HMODULE)library, func_name);
 }
 
 void library_unload(dlib_t* library) {

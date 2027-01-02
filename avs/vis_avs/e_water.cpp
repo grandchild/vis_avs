@@ -36,11 +36,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include <immintrin.h>
 
-#define PUT_INT(y)                   \
-    data[pos] = (y) & 255;           \
-    data[pos + 1] = (y >> 8) & 255;  \
-    data[pos + 2] = (y >> 16) & 255; \
-    data[pos + 3] = (y >> 24) & 255
+#define PUT_INT(y) int_save_legacy(data + pos, (y))
 #define GET_INT() \
     (data[pos] | (data[pos + 1] << 8) | (data[pos + 2] << 16) | (data[pos + 3] << 24))
 
@@ -52,8 +48,6 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 E_Water::E_Water(AVS_Instance* avs)
     : Configurable_Effect(avs), lastframe(NULL), lastframe_size(0) {}
 E_Water::~E_Water() { free(this->lastframe); }
-
-static const int zero = 0;
 
 int E_Water::render(char visdata[2][2][576],
                     int is_beat,

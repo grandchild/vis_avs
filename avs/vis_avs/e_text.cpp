@@ -53,11 +53,7 @@ static int64_t read_legacy_i32(const unsigned char* data) {
 #define GET_INT() \
     (data[pos] | (data[pos + 1] << 8) | (data[pos + 2] << 16) | (data[pos + 3] << 24))
 
-#define PUT_INT(y)                   \
-    data[pos] = (y) & 255;           \
-    data[pos + 1] = (y >> 8) & 255;  \
-    data[pos + 2] = (y >> 16) & 255; \
-    data[pos + 3] = (y >> 24) & 255
+#define PUT_INT(y) int_save_legacy(data + pos, (y))
 
 #define SIZEOF_CHOOSEFONT 60
 #define SIZEOF_LOGFONT    60
@@ -110,7 +106,7 @@ void E_Text::init_render_state() {
     old_halign = 0;
     old_border_mode = -1;
     old_curword = -1;
-    old_clipcolor = -1;
+    old_clipcolor = UINT32_MAX;
     *oldtxt = 0;
     old_blend1 = 0;
     old_blend2 = 0;
@@ -141,18 +137,18 @@ extern HWND hwnd_WinampParent;
 #endif
 
 // Parse text buffer for a specified word
-void E_Text::getWord(int n, char* buf, int maxlen) {
-    if (!buf || maxlen <= 0) {
+void E_Text::getWord(int word_index, char* output, int maxlen) {
+    if (!output || maxlen <= 0) {
         return;
     }
     int w = 0;
     const char* p = this->config.text.c_str();
-    char* d = buf;
+    char* d = output;
     *d = 0;
-    if (n < 0) {
+    if (word_index < 0) {
         return;
     }
-    while (w < n && *p) {
+    while (w < word_index && *p) {
         if (*p == ';') {
             w++;
         }
@@ -535,8 +531,7 @@ int E_Text::render(char[2][2][576], int is_beat, int* framebuffer, int*, int w, 
     } else if (this->config.color != 0x000008
                && this->config.border_color != 0x000008) {
         clipcolor = 8;
-    } else if (this->config.color != 0x0000010
-               && this->config.border_color != 0x0000010) {
+    } else {
         clipcolor = 10;
     }
 

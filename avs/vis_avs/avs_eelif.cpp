@@ -183,7 +183,6 @@ static double getmouse(AVS_Instance* avs, double* which) {
         case 5: return avs->get_mouse_button_state(1) ? 1.0 : 0.0;
         default: return avs->get_key_state(w) ? 1.0 : 0.0;
     }
-    return 0.0;
 #endif  // CAN_TALK_TO_WINAMP
 }
 

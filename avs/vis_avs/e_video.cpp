@@ -242,11 +242,7 @@ void E_Video::load_legacy(unsigned char* data, int len) {
     this->load_file();
 }
 
-#define PUT_INT(y)                   \
-    data[pos] = (y) & 255;           \
-    data[pos + 1] = (y >> 8) & 255;  \
-    data[pos + 2] = (y >> 16) & 255; \
-    data[pos + 3] = (y >> 24) & 255
+#define PUT_INT(y) int_save_legacy(data + pos, (y))
 int E_Video::save_legacy(unsigned char* data) {
     int32_t pos = 0;
     PUT_INT(this->enabled);

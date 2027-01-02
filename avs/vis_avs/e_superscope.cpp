@@ -183,7 +183,7 @@ int E_SuperScope::render(char visdata[2][2][576],
             *this->vars.i = (double)i / (double)(num_lines - 1);
             *this->vars.skip = 0.0;
             this->code_point.exec(visdata);
-            int x = (*this->vars.x + 1.0) * w * 0.5;
+            x = (*this->vars.x + 1.0) * w * 0.5;
             int y = (*this->vars.y + 1.0) * h * 0.5;
             if (*this->vars.skip < 0.00001) {
                 uint32_t thiscolor = makeint(*this->vars.blue)

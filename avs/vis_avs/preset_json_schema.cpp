@@ -71,8 +71,8 @@ static json config_schema(const Parameter* parameters, uint32_t num_parameters) 
             s["properties"][p.name]["enum"] = json::array();
             int64_t length = 0;
             auto options = p.get_options(&length);
-            for (int i = 0; i < length; i++) {
-                s["properties"][p.name]["enum"].push_back(options[i]);
+            for (int64_t option = 0; option < length; option++) {
+                s["properties"][p.name]["enum"].push_back(options[option]);
             }
         }
         if (p.type == AVS_PARAM_LIST) {

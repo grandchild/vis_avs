@@ -79,7 +79,7 @@ int E_Simple::render(char visdata[2][2][576],
         this->color_pos = 0;
     }
     uint32_t p = this->color_pos / 64;
-    int r = this->color_pos & 63;
+    int color_mix = this->color_pos & 63;
     int c1, c2;
     int r1, r2, r3;
     c1 = this->config.colors[p].color;
@@ -89,9 +89,11 @@ int E_Simple::render(char visdata[2][2][576],
         c2 = this->config.colors[0].color;
     }
 
-    r1 = (((c1 & 255) * (63 - r)) + ((c2 & 255) * r)) / 64;
-    r2 = ((((c1 >> 8) & 255) * (63 - r)) + (((c2 >> 8) & 255) * r)) / 64;
-    r3 = ((((c1 >> 16) & 255) * (63 - r)) + (((c2 >> 16) & 255) * r)) / 64;
+    r1 = (((c1 & 255) * (63 - color_mix)) + ((c2 & 255) * color_mix)) / 64;
+    r2 =
+        ((((c1 >> 8) & 255) * (63 - color_mix)) + (((c2 >> 8) & 255) * color_mix)) / 64;
+    r3 = ((((c1 >> 16) & 255) * (63 - color_mix)) + (((c2 >> 16) & 255) * color_mix))
+         / 64;
 
     current_color = r1 | (r2 << 8) | (r3 << 16);
 

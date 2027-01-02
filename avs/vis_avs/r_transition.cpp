@@ -551,9 +551,9 @@ void Transition::make_legacy_config(int32_t& cfg_effect_and_keep_rendering_out,
                                     int32_t& cfg_time_out) {
     cfg_effect_and_keep_rendering_out = (int32_t)(this->config.effect & 0x7fff);
     cfg_effect_and_keep_rendering_out |= this->config.keep_rendering_old_preset << 16;
-    cfg_switch_out = this->config.on_load | (this->config.on_next_prev << 1)
+    cfg_switch_out = int32_t(this->config.on_load) | (this->config.on_next_prev << 1)
                      | (this->config.on_random << 2);
-    cfg_preinit_out = this->config.preinit_on_load
+    cfg_preinit_out = int32_t(this->config.preinit_on_load)
                       | (this->config.preinit_on_next_prev << 1)
                       | (this->config.preinit_on_random << 2)
                       | (this->config.preinit_low_priority << 5)

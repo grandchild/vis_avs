@@ -216,7 +216,6 @@ enum RangeCheckStates {
     RCS_FIRST_NUM,
     RCS_HYPHEN,
     RCS_SECOND_NUM,
-    RCS_COMMA,
 };
 
 bool E_GlobalVariables::check_set_range(const std::string& input,
@@ -224,7 +223,6 @@ bool E_GlobalVariables::check_set_range(const std::string& input,
                                         int max_index) {
     RangeCheckStates state = RCS_START;
     int prev_number = -1;
-    int number;
     std::string number_str;
     for (auto range : ranges) {
         delete[] range;
@@ -239,7 +237,7 @@ bool E_GlobalVariables::check_set_range(const std::string& input,
             }  // else `state` stays the same
             number_str += c;
         } else if (c == '-' && state == RCS_FIRST_NUM) {
-            number = atoi(number_str.c_str());
+            int number = atoi(number_str.c_str());
             if (number > max_index) {
                 return false;
             }
@@ -247,7 +245,7 @@ bool E_GlobalVariables::check_set_range(const std::string& input,
             number_str.clear();
             state = RCS_HYPHEN;
         } else if (c == ',') {
-            number = atoi(number_str.c_str());
+            int number = atoi(number_str.c_str());
             if (number > max_index) {
                 return false;
             }
@@ -261,19 +259,16 @@ bool E_GlobalVariables::check_set_range(const std::string& input,
                 return false;
             }
             number_str.clear();
-            state = RCS_COMMA;
+            ranges.push_back(new int[2]{prev_number, number});
+            state = RCS_START;
         } else if (c == ' ') {
             continue;
         } else {
             return false;
         }
-        if (state == RCS_COMMA) {
-            ranges.push_back(new int[2]{prev_number, number});
-            state = RCS_START;
-        }
     }
     if (!number_str.empty()) {
-        number = atoi(number_str.c_str());
+        int number = atoi(number_str.c_str());
         if (number > max_index) {
             return false;
         }

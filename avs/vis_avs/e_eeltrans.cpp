@@ -8,11 +8,7 @@
 #include <stdio.h>  // for logging
 #include <vector>
 
-#define PUT_INT(y)                   \
-    data[pos] = (y) & 255;           \
-    data[pos + 1] = (y >> 8) & 255;  \
-    data[pos + 2] = (y >> 16) & 255; \
-    data[pos + 3] = (y >> 24) & 255
+#define PUT_INT(y) int_save_legacy(data + pos, (y))
 
 #define GET_INT() \
     (data[pos] | (data[pos + 1] << 8) | (data[pos + 2] << 16) | (data[pos + 3] << 24))
@@ -94,7 +90,7 @@ const char* E_EelTrans::pre_compile_hook(void* ctx,
         return expression;
     }
     EelTrans_Global_Config g_config = global_ptr->config;
-    auto g_instances = global_ptr->instances;
+    auto instances = global_ptr->instances;
     if (g_config.log_enabled) {
         if (ctx == lastctx) {
             num = (num % 4) + 1;
@@ -121,7 +117,7 @@ const char* E_EelTrans::pre_compile_hook(void* ctx,
     }
     if (g_config.translate_enabled && (strncmp(expression, "//$notrans", 10) != 0)) {
         std::string all_code;
-        for (auto it : g_instances) {
+        for (auto it : instances) {
             all_code += it->config.code;
             all_code += "\r\n";
         }

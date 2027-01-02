@@ -44,11 +44,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include <stdio.h>
 
-#define PUT_INT(y)                   \
-    data[pos] = (y) & 255;           \
-    data[pos + 1] = (y >> 8) & 255;  \
-    data[pos + 2] = (y >> 16) & 255; \
-    data[pos + 3] = (y >> 24) & 255
+#define PUT_INT(y) int_save_legacy(data + pos, (y))
 #define GET_INT()                                                      \
     (int32_t)(data[pos] | (data[pos + 1] << 8) | (data[pos + 2] << 16) \
               | ((uint32_t)data[pos + 3] << 24))

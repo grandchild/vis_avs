@@ -74,7 +74,7 @@ int E_RotStar::render(char visdata[2][2][576],
     uint32_t p = color_pos / 64;
     uint32_t r = color_pos & 63;
     int c1, c2;
-    int r1, r2, r3;
+    int r1, green, r3;
     c1 = this->config.colors[p].color;
     if (p + 1 < this->config.colors.size()) {
         c2 = this->config.colors[p + 1].color;
@@ -82,9 +82,9 @@ int E_RotStar::render(char visdata[2][2][576],
         c2 = this->config.colors[0].color;
     }
     r1 = (((c1 & 255) * (63 - r)) + ((c2 & 255) * r)) / 64;
-    r2 = ((((c1 >> 8) & 255) * (63 - r)) + (((c2 >> 8) & 255) * r)) / 64;
+    green = ((((c1 >> 8) & 255) * (63 - r)) + (((c2 >> 8) & 255) * r)) / 64;
     r3 = ((((c1 >> 16) & 255) * (63 - r)) + (((c2 >> 16) & 255) * r)) / 64;
-    current_color = r1 | (r2 << 8) | (r3 << 16);
+    current_color = r1 | (green << 8) | (r3 << 16);
 
     x = (int)(cos(this->r) * w / 4.0);
     y = (int)(sin(this->r) * h / 4.0);
@@ -122,7 +122,6 @@ int E_RotStar::render(char visdata[2][2][576],
         r2 += 3.14159 * 4.0 / 5.0;
 
         for (t = 0; t < 5; t++) {
-            int nx, ny;
             nx = (int)(cos(r2) * vw + w / 2 + a);
             ny = (int)(sin(r2) * vh + h / 2 + b);
             r2 += 3.14159 * 4.0 / 5.0;
