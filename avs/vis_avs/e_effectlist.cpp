@@ -331,7 +331,7 @@ int E_EffectList::render(char visdata[2][2][576],
                 break;
             case LIST_BLEND_XOR: blend_xor(tfb, dest, dest, w, h); break;
             case LIST_BLEND_ADJUSTABLE:
-                blend_adjustable(tfb, dest, dest, input_blend_this_frame, w, h);
+                blend_adjustable(dest, tfb, dest, input_blend_this_frame, w, h);
                 break;
             case LIST_BLEND_MULTIPLY: blend_multiply(tfb, dest, dest, w, h); break;
             case LIST_BLEND_MINIMUM: blend_minimum(tfb, dest, dest, w, h); break;
@@ -342,7 +342,7 @@ int E_EffectList::render(char visdata[2][2][576],
                     break;
                 }
                 blend_buffer(
-                    tfb, dest, dest, buf, this->config.input_blend_buffer_invert, w, h);
+                    dest, tfb, dest, buf, this->config.input_blend_buffer_invert, w, h);
                 break;
             }
             default: break;
@@ -475,7 +475,7 @@ int E_EffectList::render(char visdata[2][2][576],
                 break;
             case LIST_BLEND_XOR: blend_xor(tfb, dest, dest, w, h); break;
             case LIST_BLEND_ADJUSTABLE:
-                blend_adjustable(tfb, dest, dest, output_blend_this_frame, w, h);
+                blend_adjustable(dest, tfb, dest, output_blend_this_frame, w, h);
                 break;
             case LIST_BLEND_MULTIPLY: blend_multiply(tfb, dest, dest, w, h); break;
             case LIST_BLEND_MINIMUM: blend_minimum(tfb, dest, dest, w, h); break;
@@ -485,8 +485,8 @@ int E_EffectList::render(char visdata[2][2][576],
                 if (!buf) {
                     break;
                 }
-                blend_buffer(tfb,
-                             dest,
+                blend_buffer(dest,
+                             tfb,
                              dest,
                              buf,
                              this->config.output_blend_buffer_invert,

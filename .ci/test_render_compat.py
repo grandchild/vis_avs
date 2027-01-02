@@ -112,6 +112,45 @@ class RenderCompatTests(unittest.TestCase):
                 self.assertIn(struct.pack("<ii", 18, len(save)) + save, saved)
                 self.assertIn(effect_list, saved)
 
+    def test_effect_list_blend_weights(self):
+        for direction in ("Input", "Output"):
+            for mode in ("Adjustable", "Buffer"):
+                for weight in (0, 64, 192, 255):
+                    with self.subTest(direction=direction, mode=mode, weight=weight):
+                        components = []
+                        if mode == "Buffer":
+                            components = [
+                                self.clear(f"rgb0_8({weight}, {weight}, {weight})"),
+                                self.effect("Buffer Save", Action="Save", Buffer=1),
+                            ]
+                        components.append(self.clear("rgb0_8(128, 128, 128)"))
+                        config = {
+                            "Input Blend Mode": "Ignore",
+                            "Output Blend Mode": "Replace",
+                            f"{direction} Blend Mode": mode,
+                            f"{direction} Blend Adjustable": weight,
+                        }
+                        children = (
+                            []
+                            if direction == "Input"
+                            else [self.clear("rgb0_8(0, 0, 0)")]
+                        )
+                        components.append(
+                            {
+                                "effect": "Effect List",
+                                "config": config,
+                                "components": children,
+                            }
+                        )
+                        self.load(components)
+                        factor = weight if direction == "Input" else 255 - weight
+                        level = (
+                            128
+                            if mode == "Adjustable" and factor == 255
+                            else (128 * factor) >> 8
+                        )
+                        self.assertEqual(self.render(), [level * 0x010101] * 64)
+
 
 if __name__ == "__main__":
     unittest.main()
