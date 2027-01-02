@@ -201,7 +201,7 @@ void line(uint32_t* fb,
                     ype = height;
                 }
                 while (yp++ < ype) {
-                    blend_default_1px(&color, fb, newfb);
+                    blend_default_1px(&color, newfb, newfb);
                     newfb += width;
                 }
                 if (d < 0) {
@@ -262,7 +262,7 @@ void line(uint32_t* fb,
                     xpe = width;
                 }
                 while (xp++ < xpe) {
-                    blend_default_1px(&color, fb, newfb);
+                    blend_default_1px(&color, newfb, newfb);
                     newfb++;
                 }
 
