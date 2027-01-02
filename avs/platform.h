@@ -102,7 +102,7 @@ void lock_destroy(lock_t* lock_obj);
  */
 dlib_t* library_load(const char* path);
 
-typedef void (*func_t)();
+typedef void (*func_t)(void);
 /**
  * Get a pointer to a named function in the library.
  * Use `FORCE_FUNCTION_CAST()` to cast the function type to the correct one.
