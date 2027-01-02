@@ -39,8 +39,8 @@ E_Comment::~E_Comment() {}
 
 int E_Comment::render(char[2][2][576], int, int*, int*, int, int) { return 0; }
 
-void E_Comment::load_legacy(unsigned char* data, int) {
-    this->string_load_legacy((char*)data, this->comment, MAX_CODE_LEN);
+void E_Comment::load_legacy(unsigned char* data, int len) {
+    this->string_load_legacy((char*)data, this->comment, len);
 }
 int E_Comment::save_legacy(unsigned char* data) {
     return this->string_save_legacy(
