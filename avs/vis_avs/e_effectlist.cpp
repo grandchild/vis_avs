@@ -170,6 +170,10 @@ int E_EffectList::render(char visdata[2][2][576],
             g_line_blend_mode = 0;
         }
         for (auto& child : this->children) {
+            if (!child->enabled
+                && child->get_legacy_id() != EffectList_Info::legacy_id) {
+                continue;
+            }
             int t = 0;
             int smp_max_threads;
 
@@ -357,6 +361,9 @@ int E_EffectList::render(char visdata[2][2][576],
     }
 
     for (auto& child : this->children) {
+        if (!child->enabled && child->get_legacy_id() != EffectList_Info::legacy_id) {
+            continue;
+        }
         int t = 0;
 
         int smp_max_threads;

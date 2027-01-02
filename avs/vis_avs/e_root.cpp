@@ -1,3 +1,4 @@
+#include "e_effectlist.h"
 #include "e_root.h"
 #include "e_unknown.h"
 
@@ -72,7 +73,7 @@ int E_Root::render(char visdata[2][2][576],
     g_line_blend_mode = 0;
     bool swap_parity = false;
     for (auto& effect : this->children) {
-        if (!effect->enabled) {
+        if (!effect->enabled && effect->get_legacy_id() != EffectList_Info::legacy_id) {
             continue;
         }
         int result = effect->render(visdata, is_beat, framebuffer, fbout, w, h);
@@ -105,7 +106,7 @@ void E_Root::render_with_context(RenderContext& ctx) {
     ctx.audio.to_legacy_visdata(visdata);
     int is_beat = ctx.audio.is_beat;
     for (auto& effect : this->children) {
-        if (!effect->enabled) {
+        if (!effect->enabled && effect->get_legacy_id() != EffectList_Info::legacy_id) {
             continue;
         }
         int result = effect->render(visdata,
