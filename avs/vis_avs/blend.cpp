@@ -144,7 +144,7 @@ void blend_5050(const uint32_t* src1,
 static inline void blend_multiply_rgb0_8_c(const uint32_t* src1,
                                            const uint32_t* src2,
                                            uint32_t* dest) {
-    uint8_t result = lut_u8_multiply[*src1 & 0xFF][*src2 & 0xFF];
+    uint32_t result = lut_u8_multiply[*src1 & 0xFF][*src2 & 0xFF];
     result |= lut_u8_multiply[(*src1 & 0xFF00) >> 8][(*src2 & 0xFF00) >> 8] << 8;
     result |= lut_u8_multiply[(*src1 & 0xFF0000) >> 16][(*src2 & 0xFF0000) >> 16] << 16;
     *dest = result;
