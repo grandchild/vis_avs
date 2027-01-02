@@ -80,12 +80,14 @@ if(MSVC)
                             # warnings. TODO[cleanup]: Reenable and fix warnings.
         /wd5051             # Ignore warning that [[fallthrough]] is ignored on C++<17.
                             # It's still useful for readability.
+        /wd4505             # Shared WDL C headers provide unused static helpers.
         /MP                 # Multithreaded compilation
         /std:c++14          # Pin to C++14 features
         /Zc:__cplusplus     # Define the actual C++ standard in __cplusplus, instead of
                             # a backwards-compatible "199711L".
                             # https://devblogs.microsoft.com/cppblog/msvc-now-correctly-reports-__cplusplus/
     )
+    add_compile_definitions(_CRT_SECURE_NO_WARNINGS _CRT_NONSTDC_NO_DEPRECATE)
 elseif(GCC)
     if(CMAKE_CXX_COMPILER_VERSION VERSION_LESS "8.0.0")
         message(SEND_ERROR
@@ -157,7 +159,9 @@ if(ARCH_64BIT)
     list(APPEND SRC_FILES_EEL2 avs/3rdparty/WDL-EEL2/eel2/asm-nseel-x64-sse.asm)
 endif()
 add_library(avs_eel OBJECT ${SRC_FILES_EEL2})
-if(GCC)
+if(MSVC)
+    target_compile_options(avs_eel PRIVATE /w)
+elseif(GCC)
     set(AVS_EEL2_C_COMPILER_FLAGS
         -masm=att           # EEL2 uses AT&T syntax for inline assembly.
         -w                  # No warnings for code we don't control.
