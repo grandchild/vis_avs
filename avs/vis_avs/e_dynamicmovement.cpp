@@ -103,8 +103,7 @@ int E_DynamicMovement::render(char visdata[2][2][576],
                               int* fbout,
                               int w,
                               int h) {
-    smp_begin(1, visdata, is_beat, framebuffer, fbout, w, h);
-    if (is_beat & 0x80000000) {
+    if (!smp_begin(1, visdata, is_beat, framebuffer, fbout, w, h)) {
         return 0;
     }
 
@@ -129,35 +128,37 @@ int E_DynamicMovement::smp_begin(int max_threads,
     this->wrap = this->config.wrap;
     this->alpha_only = this->config.alpha_only;
 
-    this->w_adj = (w - 2) << 16;
-    this->h_adj = (h - 2) << 16;
+    this->w_adj = (w - (this->bilinear ? 2 : 1)) << 16;
+    this->h_adj = (h - (this->bilinear ? 2 : 1)) << 16;
     this->XRES =
-        (int)std::min<int64_t>(255, std::max<int64_t>(1, this->config.grid_w)) + 1;
+        (int)std::min<int64_t>(min(w, 4095), std::max<int64_t>(1, this->config.grid_w))
+        + 1;
     this->YRES =
-        (int)std::min<int64_t>(255, std::max<int64_t>(1, this->config.grid_h)) + 1;
+        (int)std::min<int64_t>(min(h, 4095), std::max<int64_t>(1, this->config.grid_h))
+        + 1;
 
     if (this->last_w != w || this->last_h != h || !this->tab || !this->w_mul
         || this->last_x_res != this->XRES || this->last_y_res != this->YRES) {
-        int y;
+        free(this->w_mul);
+        this->w_mul = (int*)malloc(sizeof(int) * h);
+        free(this->tab);
+        this->tab = (int*)calloc(
+            this->XRES * this->YRES * 3 + (this->XRES * 6 + 6) * MAX_SMP_THREADS,
+            sizeof(int));
+        if (!this->w_mul || !this->tab) {
+            free(this->w_mul);
+            this->w_mul = nullptr;
+            free(this->tab);
+            this->tab = nullptr;
+            return 0;
+        }
+        for (int y = 0; y < h; y++) {
+            this->w_mul[y] = y * w;
+        }
         this->last_x_res = this->XRES;
         this->last_y_res = this->YRES;
         this->last_w = w;
         this->last_h = h;
-        free(this->w_mul);
-        this->w_mul = (int*)malloc(sizeof(int) * h);
-        for (y = 0; y < h; y++) {
-            this->w_mul[y] = y * w;
-        }
-        free(this->tab);
-
-        this->tab = (int*)malloc(
-            (this->XRES * this->YRES * 3 + (this->XRES * 6 + 6) * MAX_SMP_THREADS)
-            * sizeof(int));
-    }
-
-    if (!this->bilinear) {
-        this->w_adj = (w - 1) << 16;
-        this->h_adj = (h - 1) << 16;
     }
 
     this->recompile_if_needed();
