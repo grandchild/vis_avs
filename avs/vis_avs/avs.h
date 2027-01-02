@@ -465,7 +465,7 @@ typedef struct {
     const uint8_t changes[20];
 } AVS_Version;
 
-AVS_Version avs_version();
+const AVS_Version* avs_version(void);
 
 #ifdef __cplusplus
 }

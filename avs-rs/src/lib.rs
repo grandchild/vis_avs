@@ -298,7 +298,7 @@ impl Avs {
     }
 
     pub fn lib_version() -> AVS_Version {
-        unsafe { avs_version() }
+        unsafe { *avs_version() }
     }
 
     pub fn set_log_level(level: AvsLogLevel) {

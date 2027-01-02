@@ -310,11 +310,12 @@ void avs_free(AVS_Handle avs) {
 #define AVS_VERSION_CHANGES "..................."
 
 AVS_API
-AVS_Version avs_version() {
-    return AVS_Version{AVS_VERSION_MAJOR,
-                       AVS_VERSION_MINOR,
-                       AVS_VERSION_PATCH,
-                       AVS_VERSION_RC,
-                       AVS_VERSION_COMMIT,
-                       AVS_VERSION_CHANGES};
+const AVS_Version* avs_version(void) {
+    static const AVS_Version version{AVS_VERSION_MAJOR,
+                                     AVS_VERSION_MINOR,
+                                     AVS_VERSION_PATCH,
+                                     AVS_VERSION_RC,
+                                     AVS_VERSION_COMMIT,
+                                     AVS_VERSION_CHANGES};
+    return &version;
 }
