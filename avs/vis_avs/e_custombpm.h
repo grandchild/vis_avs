@@ -70,5 +70,5 @@ class E_CustomBPM : public Configurable_Effect<CustomBPM_Info, CustomBPM_Config>
 
    private:
     uint64_t fixed_bpm_last_time;
-    uint32_t skip_count;
+    uint32_t skip_count = 0;
 };

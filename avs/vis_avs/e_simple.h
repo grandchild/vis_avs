@@ -64,5 +64,5 @@ class E_Simple : public Configurable_Effect<Simple_Info, Simple_Config> {
     virtual int save_legacy(unsigned char* data);
     virtual E_Simple* clone() { return new E_Simple(*this); }
 
-    uint32_t color_pos;
+    uint32_t color_pos = 0;
 };

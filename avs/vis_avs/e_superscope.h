@@ -362,5 +362,5 @@ class E_SuperScope
     virtual int save_legacy(unsigned char* data);
     virtual E_SuperScope* clone() { return new E_SuperScope(*this); }
 
-    uint32_t color_pos;
+    uint32_t color_pos = 0;
 };
