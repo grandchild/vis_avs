@@ -34,6 +34,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "blend.h"
 #include "instance.h"
 
+#include <algorithm>
 #include <math.h>
 
 #define PUT_INT(y) int_save_legacy(data + pos, (y))
@@ -130,8 +131,10 @@ int E_DynamicMovement::smp_begin(int max_threads,
 
     this->w_adj = (w - 2) << 16;
     this->h_adj = (h - 2) << 16;
-    this->XRES = max(2, this->config.grid_w + 1);
-    this->YRES = max(2, this->config.grid_h + 1);
+    this->XRES =
+        (int)std::min<int64_t>(255, std::max<int64_t>(1, this->config.grid_w)) + 1;
+    this->YRES =
+        (int)std::min<int64_t>(255, std::max<int64_t>(1, this->config.grid_h)) + 1;
 
     if (this->last_w != w || this->last_h != h || !this->tab || !this->w_mul
         || this->last_x_res != this->XRES || this->last_y_res != this->YRES) {
