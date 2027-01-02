@@ -241,7 +241,7 @@ if(WIN32)
                 COMMAND ${CMAKE_COMMAND} -E copy "$<TARGET_FILE:vis_avs>" "${WINAMP_DIR}/Plugins"
             )
         else()
-            message(WARNING "Winamp installation directory ('${WINAMP_DIR}') not found or not set. Skipped creating debug task.")
+            message(STATUS "Winamp installation directory ('${WINAMP_DIR}') not found or not set. Skipped creating debug task.")
         endif()
     endif()
 
