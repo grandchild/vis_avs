@@ -523,11 +523,10 @@ void blend_every_other_pixel(const uint32_t* src,
                              uint32_t w,
                              uint32_t h) {
     // The top-left pixel is from src.
-    for (size_t k = 0, odd = 0; k < h; k++, odd = !odd) {
-        dest += odd;
-        src += odd;
-        for (size_t l = odd; l < w; l += 2) {
-            *(dest += 2) = *(src += 2);
+    for (size_t y = 0; y < h; ++y) {
+        const size_t row = y * w + (y & 1);
+        for (size_t x = 0; x < w / 2; ++x) {
+            dest[row + x * 2] = src[row + x * 2];
         }
     }
 }
@@ -539,8 +538,8 @@ void blend_every_other_line(const uint32_t* src,
                             uint32_t w,
                             uint32_t h) {
     // The top line is from src.
-    for (size_t i = 0; i < w * h; i += w) {
-        memcpy(&dest[i], &src[i], w * pixel_size(pixel_rgb0_8));
+    for (size_t y = 0; y + 1 < h; y += 2) {
+        memcpy(&dest[y * w], &src[y * w], w * pixel_size(pixel_rgb0_8));
     }
 }
 
