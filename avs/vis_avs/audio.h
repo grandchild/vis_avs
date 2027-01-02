@@ -1,5 +1,6 @@
 #pragma once
 
+#include "audio_beat.h"
 #include "audio_in.h"
 
 #include "../platform.h"
@@ -68,6 +69,8 @@ class Audio {
     int64_t latest_sample_time;
     size_t samples_per_second;
     FFT* fft;
+    BeatDetectorOnsetLegacy onset;
+    bool reset_analysis = false;
     std::vector<AudioInputDevice> input_devices;
     std::vector<const char*> input_names;
     std::string selected_device;

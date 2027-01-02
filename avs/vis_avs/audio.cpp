@@ -82,6 +82,8 @@ void Audio::get_at_sample_time(int64_t until_time_in_samples, bool use_latest) {
 }
 
 void Audio::analyze() {
+    this->is_beat = this->onset.detect(this->osc.left, this->osc.right);
+
     float spectrum[FFT_BUFFER_LEN] = {};
     this->fft->time_to_frequency_domain(this->osc.left, spectrum);
     std::copy_n(spectrum, AUDIO_BUFFER_LEN, this->spec.left);
@@ -92,6 +94,10 @@ void Audio::analyze() {
 }
 
 void Audio::fill_audio_window(int64_t until_time_in_samples) {
+    if (this->reset_analysis) {
+        this->onset = BeatDetectorOnsetLegacy{};
+        this->reset_analysis = false;
+    }
     memset(this->osc.left, 0, sizeof(this->osc.left));
     memset(this->osc.right, 0, sizeof(this->osc.right));
     if (until_time_in_samples <= 0 || this->latest_sample_time <= 0
@@ -143,6 +149,7 @@ int32_t Audio::set(const float* audio_left,
         this->latest_sample_time = 0;
         std::fill(this->buffer.begin(), this->buffer.end(), AudioFrame{0, 0});
         this->samples_per_second = samples_per_second;
+        this->reset_analysis = true;
     }
     if (this->samples_per_second == 0) {
         lock_unlock(this->lock);
@@ -247,6 +254,7 @@ void Audio::capture_handler(void* data,
         audio->latest_sample_time = 0;
         std::fill(audio->buffer.begin(), audio->buffer.end(), AudioFrame{0, 0});
         audio->samples_per_second = samples_per_second;
+        audio->reset_analysis = true;
     }
     const uint64_t max_samples = (uint64_t)INT64_MAX - audio->write_head;
     const uint64_t samples_to_append = std::min<uint64_t>(num_samples, max_samples);
