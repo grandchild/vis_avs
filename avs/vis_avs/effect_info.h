@@ -598,6 +598,17 @@ struct parameter_dispatch<int64_t> {
         if (_min != _max) {
             value = value < _min ? _min : value > _max ? _max : value;
         }
+        if (parameter->type == AVS_PARAM_SELECT && parameter->get_options != NULL) {
+            // SELECT parameters carry no int_min/int_max range, so clamp
+            // against the options list instead. An out-of-range index
+            // stored from a preset or the API would otherwise be read
+            // back as an array index by effect dialogs.
+            int64_t options_length = 0;
+            parameter->get_options(&options_length);
+            if (options_length > 0) {
+                value = value < 0 ? 0 : value >= options_length ? options_length - 1 : value;
+            }
+        }
         *(int64_t*)addr = value;
     }
     static std::vector<int64_t>& get_array(const uint8_t* config_data) {
