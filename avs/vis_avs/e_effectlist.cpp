@@ -77,6 +77,7 @@ E_EffectList::E_EffectList(AVS_Instance* avs)
       last_h(0),
       on_beat_frames_cooldown(0) {
     this->enabled = true;
+    this->need_full_recompile();
 }
 
 void E_EffectList::smp_cleanup_threads() {
