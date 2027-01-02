@@ -100,3 +100,8 @@ the maintainer's normal author identity. Retain the actual committer identity.
   shutdown, and endpoint loss/recovery. Runtime capture remains untested.
 - Design and establish module-level unit/functional testing. No framework is
   established; its design remains undecided.
+- Add new blendmodes to the generic list of blendmodes available in many effects:
+    divide, overlay, screen, darken, lighten, color_dodge, color_burn, hard_light,
+    soft_light, ... (Photoshop/GIMP as reference?)
+- Add alpha channel support: Use pixel_format.h to enable ARGB_8 format. Port every
+  effect & blendmode to support it.
