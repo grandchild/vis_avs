@@ -492,7 +492,7 @@ void E_Movement::smp_render(int this_thread,
             }
         }
         if (this->config.blend_mode == BLEND_SIMPLE_5050) {
-            src += skip_pix;
+            src = (uint32_t*)framebuffer + skip_pix;
             dest += skip_pix;
             x = (w * out_h) / 4;
             while (x--) {
