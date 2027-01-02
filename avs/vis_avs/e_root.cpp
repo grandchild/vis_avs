@@ -73,8 +73,14 @@ int E_Root::render(char visdata[2][2][576],
         if (!effect->enabled) {
             continue;
         }
-        bool swap = effect->render(visdata, is_beat, framebuffer, fbout, w, h);
-        if (swap) {
+        int result = effect->render(visdata, is_beat, framebuffer, fbout, w, h);
+        if (result & 0x10000000) {
+            is_beat = 1;
+        }
+        if (result & 0x20000000) {
+            is_beat = 0;
+        }
+        if (result & 1) {
             auto tmp = framebuffer;
             framebuffer = fbout;
             fbout = tmp;
@@ -94,17 +100,24 @@ void E_Root::render_with_context(RenderContext& ctx) {
     }
     char visdata[2][2][576];
     ctx.audio.to_legacy_visdata(visdata);
+    int is_beat = ctx.audio.is_beat;
     for (auto& effect : this->children) {
         if (!effect->enabled) {
             continue;
         }
-        bool swap = effect->render(visdata,
-                                   ctx.audio.is_beat,
-                                   (int32_t*)ctx.framebuffers[0]->data,
-                                   (int32_t*)ctx.framebuffers[1]->data,
-                                   ctx.w,
-                                   ctx.h);
-        if (swap) {
+        int result = effect->render(visdata,
+                                    is_beat,
+                                    (int32_t*)ctx.framebuffers[0]->data,
+                                    (int32_t*)ctx.framebuffers[1]->data,
+                                    ctx.w,
+                                    ctx.h);
+        if (result & 0x10000000) {
+            is_beat = 1;
+        }
+        if (result & 0x20000000) {
+            is_beat = 0;
+        }
+        if (result & 1) {
             ctx.swap_framebuffers();
         }
     }

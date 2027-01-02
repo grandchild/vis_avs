@@ -112,6 +112,34 @@ class RenderCompatTests(unittest.TestCase):
                 self.assertIn(struct.pack("<ii", 18, len(save)) + save, saved)
                 self.assertIn(effect_list, saved)
 
+    def test_beat_flags_do_not_swap_framebuffers(self):
+        for beat in (False, True):
+            with self.subTest(beat=beat):
+                self.load(
+                    [
+                        self.clear("rgb0_8(40, 80, 120)"),
+                        self.effect("Custom BPM", Mode="Skip Beats", Skip=2),
+                    ]
+                )
+                for frame in range(4):
+                    self.assertEqual(self.render(frame, beat), [0x285078] * 64)
+
+    def test_beat_override_reaches_following_effects(self):
+        for beat in (False, True):
+            with self.subTest(beat=beat):
+                self.load(
+                    [
+                        self.clear("rgb0_8(0, 0, 0)"),
+                        self.effect("Custom BPM", Mode="Invert"),
+                        self.effect(
+                            "On Beat Clear",
+                            Color="rgb0_8(255, 255, 255)",
+                            **{"Blend Mode": "Replace", "Every N Beats": 1},
+                        ),
+                    ]
+                )
+                self.assertEqual(self.render(beat=beat), [0 if beat else 0xFFFFFF] * 64)
+
     def test_effect_list_blend_weights(self):
         for direction in ("Input", "Output"):
             for mode in ("Adjustable", "Buffer"):
