@@ -26,7 +26,7 @@ struct Interferences_Info : public Effect_Info {
     static constexpr char const* name = "Interferences";
     static constexpr char const* help = "";
     static constexpr int32_t legacy_id = 41;
-    static constexpr char* legacy_ape_id = NULL;
+    static constexpr char const* legacy_ape_id = "Winamp Interf APE v1";
 
     static void on_init_rotation(Effect*,
                                  const Parameter*,

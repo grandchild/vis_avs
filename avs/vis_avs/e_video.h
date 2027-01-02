@@ -26,7 +26,7 @@ struct Video_Info : public Effect_Info {
     static constexpr char const* name = "Video";
     static constexpr char const* help = "This effect was formerly known as \"AVI\".";
     static constexpr int32_t legacy_id = 32;
-    static constexpr char* legacy_ape_id = NULL;
+    static constexpr char const* legacy_ape_id = "Winamp AVIAPE v1";
 
     static const char* const* video_files(int64_t* length_out);
     static const char* const* blend_modes(int64_t* length_out) {

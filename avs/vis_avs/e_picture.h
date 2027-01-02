@@ -25,7 +25,7 @@ struct Picture_Info : public Effect_Info {
     static constexpr char const* name = "Picture";
     static constexpr char const* help = "";
     static constexpr int32_t legacy_id = 34;
-    static constexpr char const* legacy_ape_id = nullptr;
+    static constexpr char const* legacy_ape_id = "Nullsoft Picture Rendering v1";
 
     static const char* const* image_files(int64_t* length_out);
     static const char* const* fits(int64_t* length_out) {

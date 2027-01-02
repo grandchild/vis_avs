@@ -48,7 +48,7 @@ struct Bump_Info : public Effect_Info {
         "      Init : t=0;u=0\r\n"
         "      Frame: x=0.5+cos(t)*0.3; y=0.5+cos(u)*0.3; t=t+0.1; u=u+0.012;\r\n";
     static constexpr int32_t legacy_id = 29;
-    static constexpr char* legacy_ape_id = NULL;
+    static constexpr char const* legacy_ape_id = "Winamp Bump v1";
 
     static void recompile(Effect*, const Parameter*, const std::vector<int64_t>&);
     static constexpr uint32_t num_parameters = 11;

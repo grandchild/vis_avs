@@ -44,7 +44,7 @@ struct Text_Info : public Effect_Info {
     static constexpr char const* name = "Text";
     static constexpr char const* help = "";
     static constexpr int32_t legacy_id = 28;
-    static constexpr char const* legacy_ape_id = nullptr;
+    static constexpr char const* legacy_ape_id = "Winamp Text v1";
 
     static const char* const* weights(int64_t* length_out) {
         *length_out = 10;

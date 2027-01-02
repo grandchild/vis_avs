@@ -17,7 +17,7 @@ struct Mosaic_Info : public Effect_Info {
     static constexpr char const* name = "Mosaic";
     static constexpr char const* help = "";
     static constexpr int32_t legacy_id = 30;
-    static constexpr char const* legacy_ape_id = nullptr;
+    static constexpr char const* legacy_ape_id = "Winamp Mosaic v1";
 
     static constexpr uint32_t num_parameters = 5;
     static constexpr Parameter parameters[num_parameters] = {

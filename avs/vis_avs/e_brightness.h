@@ -20,7 +20,7 @@ struct Brightness_Info : public Effect_Info {
     static constexpr char const* name = "Brightness";
     static constexpr char const* help = "";
     static constexpr int32_t legacy_id = 22;
-    static constexpr char* legacy_ape_id = NULL;
+    static constexpr char const* legacy_ape_id = "Winamp Brightness APE v1";
 
     static void on_color_change(Effect*, const Parameter*, const std::vector<int64_t>&);
     static void on_separate_toggle(Effect*,

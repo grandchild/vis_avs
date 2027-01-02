@@ -19,7 +19,7 @@ struct Starfield_Info : public Effect_Info {
     static constexpr char const* name = "Starfield";
     static constexpr char const* help = "";
     static constexpr int32_t legacy_id = 27;
-    static constexpr char const* legacy_ape_id = nullptr;
+    static constexpr char const* legacy_ape_id = "Winamp Starfield v1";
 
     static void initialize(Effect*, const Parameter*, const std::vector<int64_t>&);
     static void set_cur_speed(Effect*, const Parameter*, const std::vector<int64_t>&);

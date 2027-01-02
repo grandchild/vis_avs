@@ -21,7 +21,7 @@ struct ClearScreen_Info : public Effect_Info {
     static constexpr char const* name = "Clear Screen";
     static constexpr char const* help = "";
     static constexpr int32_t legacy_id = 25;
-    static constexpr char const* legacy_ape_id = nullptr;
+    static constexpr char const* legacy_ape_id = "Winamp ClearScreen APE v1";
 
     static const char* const* blend_modes(int64_t* length_out) {
         *length_out = 4;
