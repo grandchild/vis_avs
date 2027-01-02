@@ -70,7 +70,7 @@ endif()
 
 if(MSVC)
     add_compile_options(
-        /W4                 # Warning level 4 (maximum)
+        "$<IF:$<STREQUAL:$<TARGET_PROPERTY:NAME>,avs_eel>,/W0,/W4>"
         /wd4458             # Ignore warning about overriding member with local
                             # parameter. Setters should be able to have a parameter
                             # named exactly the same as the member it's setting. The
@@ -159,9 +159,7 @@ if(ARCH_64BIT)
     list(APPEND SRC_FILES_EEL2 avs/3rdparty/WDL-EEL2/eel2/asm-nseel-x64-sse.asm)
 endif()
 add_library(avs_eel OBJECT ${SRC_FILES_EEL2})
-if(MSVC)
-    target_compile_options(avs_eel PRIVATE /w)
-elseif(GCC)
+if(GCC)
     set(AVS_EEL2_C_COMPILER_FLAGS
         -masm=att           # EEL2 uses AT&T syntax for inline assembly.
         -w                  # No warnings for code we don't control.
