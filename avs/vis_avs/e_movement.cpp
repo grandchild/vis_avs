@@ -731,6 +731,10 @@ void E_Movement::load_legacy(unsigned char* data, int len) {
     if (effect > 0) {
         this->config.effect =
             effect != LEGACY_SAVE_USE_CUSTOM_CODE ? effect - 1 : effect;
+        if (effect != LEGACY_SAVE_USE_CUSTOM_CODE
+            && this->info.effects[this->config.effect].use_eel) {
+            this->config.init = this->info.effects[this->config.effect].code;
+        }
     }
 }
 
