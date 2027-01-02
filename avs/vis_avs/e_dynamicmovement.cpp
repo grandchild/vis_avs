@@ -431,8 +431,11 @@ void E_DynamicMovement::smp_render(int this_thread,
 
 #define LOOPS(DO)                                                                      \
     if (this->blend && this->bilinear)                                                 \
-        DO(CHECK uint32_t src_bilinear = blend_bilinear_2x2(                           \
-               in + (xp >> 16) + (this->w_mul[yp >> 16]), w, xp, yp);                  \
+        DO(CHECK uint32_t src_bilinear =                                               \
+               blend_bilinear_2x2(in + (xp >> 16) + (this->w_mul[yp >> 16]),           \
+                                  w,                                                   \
+                                  (xp >> 8) & 255,                                     \
+                                  (yp >> 8) & 255);                                    \
            blend_adjustable_1px(&src_bilinear, blendin++, out++, ap >> 16);            \
            ap += d_a)                                                                  \
     else if (this->blend)                                                              \
@@ -440,8 +443,11 @@ void E_DynamicMovement::smp_render(int this_thread,
                &in[(xp >> 16) + (this->w_mul[yp >> 16])], blendin++, out++, ap >> 16); \
            ap += d_a)                                                                  \
     else if (this->bilinear)                                                           \
-        DO(CHECK* out++ = blend_bilinear_2x2(                                          \
-               in + (xp >> 16) + (this->w_mul[yp >> 16]), w, xp, yp))                  \
+        DO(CHECK* out++ =                                                              \
+               blend_bilinear_2x2(in + (xp >> 16) + (this->w_mul[yp >> 16]),           \
+                                  w,                                                   \
+                                  (xp >> 8) & 255,                                     \
+                                  (yp >> 8) & 255))                                    \
     else                                                                               \
         DO(CHECK* out++ = in[(xp >> 16) + (this->w_mul[yp >> 16])])
 
