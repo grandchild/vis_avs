@@ -144,7 +144,7 @@ void E_BufferSave::load_legacy(unsigned char* data, int len) {
         pos += 4;
     }
     if (len - pos >= 4) {
-        this->config.buffer = GET_INT();
+        this->config.buffer = int64_t(GET_INT()) + 1;
         pos += 4;
     }
     if (len - pos >= 4) {
@@ -183,7 +183,7 @@ int E_BufferSave::save_legacy(unsigned char* data) {
     int pos = 0;
     PUT_INT(this->config.action);
     pos += 4;
-    PUT_INT(this->config.buffer);
+    PUT_INT(this->config.buffer - 1);
     pos += 4;
     uint32_t blend = BUFFER_BLEND_REPLACE;
     switch (this->config.blend_mode) {

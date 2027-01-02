@@ -699,11 +699,11 @@ void E_EffectList::load_legacy(unsigned char* data, int len) {
             pos += 4;
         }
         if (pos < ext && len - pos >= 4) {
-            this->config.input_blend_buffer = GET_INT();
+            this->config.input_blend_buffer = int64_t(GET_INT()) + 1;
             pos += 4;
         }
         if (pos < ext && len - pos >= 4) {
-            this->config.output_blend_buffer = GET_INT();
+            this->config.output_blend_buffer = int64_t(GET_INT()) + 1;
             pos += 4;
         }
         if (pos < ext && len - pos >= 4) {
@@ -801,9 +801,9 @@ int E_EffectList::save_legacy(unsigned char* data) {
     pos += 4;
     PUT_INT(this->config.output_blend_adjustable);
     pos += 4;
-    PUT_INT(this->config.input_blend_buffer);
+    PUT_INT(this->config.input_blend_buffer - 1);
     pos += 4;
-    PUT_INT(this->config.output_blend_buffer);
+    PUT_INT(this->config.output_blend_buffer - 1);
     pos += 4;
     PUT_INT(this->config.input_blend_buffer_invert);
     pos += 4;
